@@ -1,0 +1,23 @@
+DASHBOARD
+Statistiques globales
+Vidéos créées,0
+Vidéos Instagram,0
+Vidéos TikTok,0
+Vidéos YouTube,0
+
+PLANNING MORCEAUX
+Titre du morceau,Durée,Thèmes principaux,Punchlines clés,Anecdotes,Rush disponibles,Vidéos créées,Vidéos planifiées,Performance moyenne,Notes
+KIK,,Introspection,,,,0,0,0,
+KIKESA,,Énergie,,,,0,0,0,
+
+BANQUE DE CONTENUS
+ID Vidéo,Morceau,Type,Description,Durée,Date création,Statut,Plateformes,Date publication,Lien,Performance
+VID001,,Lyrics,,,19/01/2025,À éditer,Instagram;TikTok;YouTube,,,0
+
+CALENDRIER
+Date,Heure,Plateforme,ID Vidéo,Titre,Description,Hashtags,Statut,Perf 24h,Perf 7j
+19/01/2025,12:00,Instagram,VID001,,,#kik #kikesa #rap,Planifié,0,0
+
+PERFORMANCES
+Semaine,Plateforme,Posts,Vues,Likes,Commentaires,Engagement,Meilleur post,Pire post,Notes
+Semaine 1,Instagram,0,0,0,0,0%,,
