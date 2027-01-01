@@ -22,6 +22,7 @@ une copie par instrument dans `Musique/KIK SNARE/Sons`. Les originaux ne bougent
 
 ## Documentation
 
+- [Reprendre le projet](docs/REPRISE.md)
 - [Roadmap et critères de validation](docs/ROADMAP.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Dépendances et licences](docs/DEPENDANCES.md)

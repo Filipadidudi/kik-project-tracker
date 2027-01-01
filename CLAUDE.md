@@ -19,8 +19,11 @@ build/release/KikSnareTests_artefacts/Release/KikSnareTests --demo=dossier      
 build/release/KikSnareTests_artefacts/Release/KikSnareTests --export-kit=dossier
 ```
 
+Sur un Mac, `bash scripts/construire-mac.sh` compile, teste et installe le plugin sans
+GitHub. Pour reprendre le travail : `docs/REPRISE.md`.
+
 Préréglages : `release`, `debug`, `sanitize` (erreurs mémoire). Le plugin Mac est
-compilé, validé et livré par GitHub Actions (`.github/workflows/build.yml`) ; un Mac
+aussi compilé, validé et livré par GitHub Actions (`.github/workflows/build.yml`) ; un Mac
 n'est pas nécessaire pour développer, mais l'essai dans Live l'est pour valider.
 
 ## Règles non négociables

@@ -72,6 +72,9 @@ jobs:
           bash < scripts/installer-mac.sh | tee install.log
           grep -q "Terminé : KIK SNARE $version est installé" install.log
 
+      - name: Local build script
+        run: bash scripts/construire-mac.sh
+
       - name: Validate VST3 (pluginval, strictness 10)
         run: |
           set -euo pipefail
