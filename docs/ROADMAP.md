@@ -13,7 +13,7 @@ Automatique :
 - [x] Tests : calage à l'échantillon près, rendu identique de 16 à 4096 samples et de
       44,1 à 192 kHz, aucune allocation sur le thread audio, sauvegarde et restauration.
 - [x] pluginval niveau 10 sur la version Linux.
-- [ ] Compilation Apple Silicon, pluginval niveau 10 et `auval` sur la version Mac.
+- [x] Compilation Apple Silicon, pluginval niveau 10 et `auval` sur la version Mac (0.2.0).
 
 Dans Ableton, par l'utilisateur :
 - [ ] KIK SNARE apparaît dans les plug-ins VST3 et s'ouvre sans erreur.
