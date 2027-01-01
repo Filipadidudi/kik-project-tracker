@@ -24,7 +24,7 @@ public:
 private:
     juce::String describeStatus() const;
 
-    PluginProcessor& processor;
+    PluginProcessor& pluginProcessor;
     std::array<std::unique_ptr<PadComponent>, numInstruments> pads;
 
     juce::Label title, subtitle, statusLine, masterLabel;

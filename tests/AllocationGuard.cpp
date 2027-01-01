@@ -54,7 +54,6 @@ void* operator new (std::size_t size)
     throw std::bad_alloc();
 }
 
-void operator delete (void* p) noexcept              { note(); std::free (p); }
-void operator delete (void* p, std::size_t) noexcept { note(); std::free (p); }
+void operator delete (void* p) noexcept { note(); std::free (p); }
 
 #endif

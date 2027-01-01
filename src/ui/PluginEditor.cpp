@@ -22,7 +22,7 @@ namespace
 
 PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (p),
-      processor (p),
+      pluginProcessor (p),
       masterAttachment (p.getParameters(), ParamIDs::masterGain, masterSlider),
       vblank (this, [this] (double now)
       {
@@ -51,16 +51,16 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     for (std::size_t i = 0; i < pads.size(); ++i)
     {
         pads[i] = std::make_unique<PadComponent> (instrumentAt (i));
-        pads[i]->onHit = [this] (Instrument instrument) { processor.auditionPad (instrument, padClickVelocity); };
+        pads[i]->onHit = [this] (Instrument instrument) { pluginProcessor.auditionPad (instrument, padClickVelocity); };
         pads[i]->setRepaintsOnMouseActivity (true);
         addAndMakeVisible (*pads[i]);
     }
 
     // Hits queued while no interface was open are stale.
-    for (HitEvent stale; processor.popHit (stale);) {}
+    for (HitEvent stale; pluginProcessor.popHit (stale);) {}
 
     // Read before setResizeLimits(), which may resize and overwrite it.
-    const auto size = processor.getEditorSize();
+    const auto size = pluginProcessor.getEditorSize();
     setResizable (true, true);
     setResizeLimits (640, 420, 1800, 1200);
     setSize (juce::jlimit (640, 1800, size.x), juce::jlimit (420, 1200, size.y));
@@ -72,7 +72,7 @@ void PluginEditor::updateFrame (double elapsedSeconds)
     for (auto& pad : pads)
         pad->advance (elapsedSeconds);
 
-    for (HitEvent hit; processor.popHit (hit);)
+    for (HitEvent hit; pluginProcessor.popHit (hit);)
         pads[indexOf (hit.instrument)]->flash (hit.velocity);
 
     statusLine.setText (describeStatus(), juce::dontSendNotification);
@@ -80,7 +80,7 @@ void PluginEditor::updateFrame (double elapsedSeconds)
 
 juce::String PluginEditor::describeStatus() const
 {
-    const auto& status = processor.getStatus();
+    const auto& status = pluginProcessor.getStatus();
     const auto separator = utf8 ("  \xc2\xb7  ");
     juce::String text;
 
@@ -105,7 +105,7 @@ void PluginEditor::paint (juce::Graphics& g)
 
 void PluginEditor::resized()
 {
-    processor.setEditorSize (getWidth(), getHeight());
+    pluginProcessor.setEditorSize (getWidth(), getHeight());
 
     auto area = getLocalBounds().reduced (16);
 
