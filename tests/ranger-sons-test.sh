@@ -42,7 +42,8 @@ diff <(echo "$expected") <(listing)
 grep -q "pack.zip" <<< "$out"
 
 # Again: nothing twice, originals intact.
-perl "$script" --jours=1 | grep -q "déjà là"
+again="$(perl "$script" --jours=1)"
+grep -q "déjà là" <<< "$again"
 diff <(echo "$expected") <(listing)
 diff <(echo "$before") <(cd "$HOME" && find . -path ./Music -prune -o -type f -exec cksum {} + | sort)
 
@@ -59,5 +60,8 @@ M
     mv "$work/home2/Music" "$work/unused"
     HOME="$work/home2" PATH="$work/bin:$PATH" KIK_TEST_MDLS=1 perl "$script" --jours=1
     [ "$(find "$work/home2/Music" -type f | wc -l)" -eq 2 ]
+fi
+if [ "$(uname -s)" = Darwin ]; then
+    echo "Date d'ajout vue par macOS : $(mdls -raw -name kMDItemDateAdded "$pack/drums/one_shots/bass_drum_soft.wav")"
 fi
 echo "ranger-sons : tout est bon"
