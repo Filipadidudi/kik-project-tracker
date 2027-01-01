@@ -1,0 +1,101 @@
+name: Build
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths-ignore: ['docs/**', '*.md', '*.csv']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PLUGINVAL_VERSION: v1.0.4
+
+jobs:
+  macos:
+    name: macOS Apple Silicon
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Tools
+        run: |
+          command -v ninja || brew install ninja
+          sw_vers; uname -m; xcodebuild -version; cmake --version | head -1
+
+      - name: Configure
+        run: cmake --preset release -DKS_LTO=ON
+
+      - name: Build
+        run: cmake --build --preset release
+
+      - name: Unit tests
+        run: build/release/KikSnareTests_artefacts/Release/KikSnareTests
+
+      - name: Sign and install
+        run: |
+          set -euo pipefail
+          products=build/release/KikSnare_artefacts/Release
+          mkdir -p dist/stage ~/Library/Audio/Plug-Ins/{VST3,Components}
+          ditto "$products/VST3/KIK SNARE.vst3" "dist/stage/KIK SNARE.vst3"
+          ditto "$products/AU/KIK SNARE.component" "dist/stage/KIK SNARE.component"
+          ditto "$products/Standalone/KIK SNARE.app" "dist/stage/KIK SNARE.app"
+          for bundle in dist/stage/*; do
+            codesign --force --deep --sign - "$bundle"
+            codesign --verify --deep --strict --verbose=2 "$bundle"
+          done
+          lipo -archs "dist/stage/KIK SNARE.vst3/Contents/MacOS/KIK SNARE"
+          # Installed by the very script the user runs, so that it is tested too.
+          mkdir dist/package
+          ditto -c -k --sequesterRsrc dist/stage dist/package/KIK-SNARE.zip
+          cp scripts/installer-mac.sh dist/package/installer.sh
+          bash dist/package/installer.sh
+
+      - name: Validate VST3 (pluginval, strictness 10)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_macOS.zip"
+          ditto -x -k pluginval.zip pluginval
+          pluginval/pluginval.app/Contents/MacOS/pluginval --strictness-level 10 \
+            --validate "$HOME/Library/Audio/Plug-Ins/VST3/KIK SNARE.vst3"
+
+      - name: Validate Audio Unit (auval)
+        run: |
+          killall -9 AudioComponentRegistrar || true
+          auval -strict -v aumu Ksnr Kike
+
+      - name: Deliver
+        uses: actions/upload-artifact@v7
+        with:
+          name: KIK-SNARE-macOS
+          path: dist/package
+          if-no-files-found: error
+
+  linux:
+    name: Linux (sanitizers)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build xvfb libasound2-dev libjack-jackd2-dev \
+            libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
+            libxext-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev
+      - name: Build
+        run: |
+          cmake --preset sanitize
+          cmake --build --preset sanitize --target KikSnareTests
+      - name: Unit tests
+        run: xvfb-run -a build/sanitize/KikSnareTests_artefacts/Debug/KikSnareTests

@@ -1,0 +1,17 @@
+# Build
+/build*/
+/dist/
+CMakeUserPresets.json
+.DS_Store
+.vscode/
+.idea/
+
+# Ne jamais versionner d'audio : ce dépôt est public et les samples Splice
+# ne sont pas redistribuables.
+*.wav
+*.aif
+*.aiff
+*.flac
+*.mp3
+*.ogg
+*.als
