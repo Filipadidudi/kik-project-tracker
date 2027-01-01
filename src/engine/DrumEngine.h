@@ -41,6 +41,9 @@ public:
 
     int getNumActiveVoices() const noexcept;
 
+    /** Immutable, so safe to read from any thread. */
+    const Kit& getKit() const noexcept { return *kit; }
+
 private:
     struct Voice
     {

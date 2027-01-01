@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.24)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
 set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Target architectures")
 
-project(KikSnare VERSION 0.1.1 LANGUAGES C CXX)
+project(KikSnare VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -54,7 +54,10 @@ target_sources(ks_shared INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/engine/DrumEngine.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/engine/PlaceholderKit.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugin/PluginProcessor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/PadComponent.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/InstrumentCard.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/SettingsPanel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/pixel/PixelArt.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/pixel/PixelControls.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/PluginEditor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/studio/SceneManifest.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/studio/StudioAnimator.cpp
@@ -116,7 +119,8 @@ if(KS_BUILD_TESTS)
         tests/AllocationGuard.cpp
         tests/EngineTests.cpp
         tests/PluginTests.cpp
-        tests/StudioTests.cpp)
+        tests/StudioTests.cpp
+        tests/InterfaceTests.cpp)
     target_include_directories(KikSnareTests PRIVATE tests)
     target_compile_definitions(KikSnareTests PRIVATE
         JUCE_UNIT_TESTS=0

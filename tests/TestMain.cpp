@@ -21,14 +21,20 @@ namespace
     }
 
     /** The whole editor, just after the given notes were played. */
-    int saveScreenshot (const juce::File& file, const juce::String& notes, const juce::String& room)
+    int saveScreenshot (const juce::File& file, const juce::String& notes, const juce::String& room, int cardNote, bool showSettings,
+                        const juce::String& size)
     {
         ks::PluginProcessor processor;
         processor.setStudioRoom (room);
+        if (size.contains ("x"))
+            processor.setEditorSize (size.upToFirstOccurrenceOf ("x", false, false).getIntValue(), size.fromFirstOccurrenceOf ("x", false, false).getIntValue());
         processor.prepareToPlay (48000.0, 256);
         juce::AudioBuffer<float> buffer (2, 256);
         std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
         auto& pluginEditor = dynamic_cast<ks::PluginEditor&> (*editor);
+        pluginEditor.setPixelDensity (2);
+        pluginEditor.showCard (cardNote);
+        if (showSettings) pluginEditor.showSettings (true);
         double now = 1000.0;
         pluginEditor.updateFrame (now);
 
@@ -95,13 +101,8 @@ namespace
         processor.prepareToPlay (sampleRate, samplesPerFrame);
         std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
         auto& pluginEditor = dynamic_cast<ks::PluginEditor&> (*editor);
-        auto* rooms = [&]() -> juce::ComboBox*
-        {
-            for (auto* child : editor->getChildren())
-                if (auto* box = dynamic_cast<juce::ComboBox*> (child))
-                    return box;
-            return nullptr;
-        }();
+        pluginEditor.setPixelDensity (2);
+        int currentBar = 0;
 
         const auto numFrames = static_cast<int> (sixteenths * samplesPerStep / samplesPerFrame);
         juce::AudioBuffer<float> audio (2, numFrames * samplesPerFrame);
@@ -114,8 +115,11 @@ namespace
             midi.addEvents (song, start, samplesPerFrame, -start);
             processor.processBlock (block, midi);
 
-            if (rooms != nullptr) // One room per bar.
-                rooms->setSelectedItemIndex (juce::jmin (3, static_cast<int> (start / (16 * samplesPerStep))), juce::sendNotificationSync);
+            if (const auto now = static_cast<int> (start / (16 * samplesPerStep)); now > currentBar && now < 4) // One room per bar.
+            {
+                currentBar = now;
+                pluginEditor.changeRoom (1);
+            }
 
             pluginEditor.updateFrame (1000.0 + static_cast<double> (frame) / framesPerSecond);
 
@@ -154,7 +158,9 @@ int main (int argc, char** argv)
     const juce::ArgumentList args (argc, argv);
 
     if (args.containsOption ("--screenshot"))
-        return saveScreenshot (args.getFileForOption ("--screenshot"), args.getValueForOption ("--notes"), args.getValueForOption ("--room"));
+        return saveScreenshot (args.getFileForOption ("--screenshot"), args.getValueForOption ("--notes"), args.getValueForOption ("--room"),
+                               args.containsOption ("--card") ? args.getValueForOption ("--card").getIntValue() : -1,
+                               args.containsOption ("--settings"), args.getValueForOption ("--size"));
 
     if (args.containsOption ("--demo"))
         return saveDemo (args.getFileForOption ("--demo"));

@@ -12,8 +12,6 @@ namespace
     {
         return std::find (notes.begin(), notes.end(), note) != notes.end();
     }
-
-    constexpr int gesturePriority = 2000;  // Never hides the hit of a visible instrument.
 }
 
 StudioAnimator::StudioAnimator (const SceneManifest& s) : scene (s), hits (s.layers.size()) {}
@@ -36,25 +34,22 @@ void StudioAnimator::hit (int note, float velocity, double now)
         hits[i] = { now, velocity, isAlternate ? now + scene.alternateMs : now, count + 1 };
 
         if (! layer.poses.isEmpty())
-            strikePose (layer.poses[count % layer.poses.size()], layer.priority, now);
+            strikePose (layer.poses[count % layer.poses.size()], i, now);
 
         return;
     }
-
-    for (const auto& gesture : scene.gestures)
-        if (contains (gesture.notes, note))
-            strikePose (gesture.pose, gesturePriority, now);
 }
 
-void StudioAnimator::strikePose (const juce::String& pose, int priority, double now)
+void StudioAnimator::strikePose (const juce::String& pose, std::size_t layer, double now)
 {
     // The drummer shows one pose at a time: among simultaneous hits, the most
     // spectacular wins. Each instrument still reacts on its own.
-    if (now - poseTime <= scene.sameTickMs && priority >= activePriority)
+    if (now - poseTime <= scene.sameTickMs && scene.layers[layer].priority >= scene.layers[activeLayer].priority)
         return;
 
     activePose = pose;
-    activePriority = priority;
+    activeLayer = layer;
+    strikeMs = juce::jmax (scene.strikeMs, scene.layers[layer].heldMs);
     poseTime = now;
 }
 
@@ -62,9 +57,9 @@ StudioAnimator::Frame StudioAnimator::getFrame (double now, int pixelsPerUnit) c
 {
     Frame frame;
     const auto poseAge = now - poseTime;
-    frame.pose = poseAge < scene.strikeMs                      ? activePose
-               : poseAge < scene.strikeMs + scene.recoveryMs   ? scene.recoveryPose
-                                                               : scene.idlePose;
+    frame.pose = poseAge < strikeMs                      ? activePose
+               : poseAge < strikeMs + scene.recoveryMs   ? scene.recoveryPose
+                                                         : scene.idlePose;
     frame.layers.resize (hits.size());
 
     for (std::size_t i = 0; i < hits.size(); ++i)
@@ -72,6 +67,12 @@ StudioAnimator::Frame StudioAnimator::getFrame (double now, int pixelsPerUnit) c
         const auto& hit = hits[i];
         auto& state = frame.layers[i];
         const auto age = now - hit.time;
+
+        if (scene.layers[i].heldMs > 0.0 && activeLayer == i && poseAge < strikeMs)
+        {
+            state.isHeld = true;
+            continue;
+        }
 
         if (age < scene.bounceMs)
         {

@@ -44,8 +44,8 @@ public:
     /** Bump when the saved format changes, and keep reading the older ones. */
     static constexpr int stateSchemaVersion = 1;
 
-    static constexpr int defaultEditorWidth = 900;
-    static constexpr int defaultEditorHeight = 680;
+    static constexpr int defaultEditorWidth = 960;
+    static constexpr int defaultEditorHeight = 627;
 
     PluginProcessor();
 
@@ -81,6 +81,7 @@ public:
     void auditionNote (int midiNote, float velocity) noexcept;
 
     bool popHit (HitEvent& event) noexcept { return hitsForUi.pop (event); }
+    const Kit& getKit() const noexcept { return engine.getKit(); }
     const LiveStatus& getStatus() const noexcept { return status; }
     juce::AudioProcessorValueTreeState& getParameters() noexcept { return parameters; }
 

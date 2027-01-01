@@ -5,29 +5,30 @@
     "rect": [270, 79, 230, 230], "idle": "idle", "recovery": "ready",
     "front": {
       "snare_right": [[384, 216], [397, 217], [421, 231], [421, 241], [413, 241], [385, 229]],
-      "snare_left":  [[399, 194], [430, 202], [456, 211], [456, 225], [426, 222], [399, 221]]
+      "snare_left":  [[399, 194], [430, 202], [456, 211], [456, 225], [426, 222], [399, 221]],
+      "floor_tom":   [[266, 223], [340, 223], [340, 260], [266, 260]],
+      "rack_tom":    [[444, 205], [534, 205], [534, 241], [444, 241]]
     }
   },
   "layers": [
-    { "id": "ride",       "rect": [253, 121, 96, 145],  "target": [303, 143], "pose": "crash",       "notes": [51, 53, 59] },
+    { "id": "ride",       "rect": [253, 121, 96, 145],  "target": [276, 150], "pose": "ride",        "notes": [51, 53, 59] },
     { "id": "crash",      "rect": [460, 91, 99, 170],   "target": [510, 119], "pose": "crash",       "notes": [49, 57, 52, 55] },
     { "id": "throne",     "rect": [337, 210, 61, 85] },
-    { "id": "avatar" },
+    { "id": "avatar", "pose": "clap", "notes": [39], "bounce": 0 },
     { "id": "pedal",      "rect": [399, 265, 36, 46] },
-    { "id": "floor_tom",  "rect": [266, 223, 86, 111],  "target": [309, 244], "pose": "tom",         "notes": [41, 43] },
+    { "id": "floor_tom",  "rect": [266, 223, 86, 111],  "target": [297, 250], "pose": "floor_tom",         "notes": [41, 43] },
     { "id": "closed_hat", "rect": [445, 155, 73, 133],  "target": [483, 177], "pose": "hihat",       "notes": [42, 44],
       "alternate": "open_hat", "alternateNotes": [46] },
-    { "id": "rack_tom",   "rect": [490, 205, 76, 78],   "target": [527, 225], "pose": "tom",         "notes": [45, 47, 48, 50] },
+    { "id": "rack_tom",   "rect": [478, 205, 76, 78],   "target": [492, 226], "pose": "rack_tom",         "notes": [45, 47, 48, 50] },
     { "id": "snare",      "rect": [389, 211, 74, 106],  "target": [426, 231], "pose": ["snare_right", "snare_left"], "notes": [38, 40, 37] },
     { "id": "kick",       "rect": [431, 260, 106, 104], "target": [489, 309], "pose": "kick",        "notes": [36, 35], "bounce": 2 },
-    { "id": "tambourine", "rect": [570, 288, 49, 35],   "target": [594, 302], "pose": "tom",         "notes": [54] },
-    { "id": "woodblock",  "rect": [541, 326, 46, 30],   "target": [565, 334], "pose": "tom",         "notes": [63, 56, 60, 61, 62, 64] }
-  ],
-  "gestures": [
-    { "pose": "ready", "notes": [39, 58, 69, 70] }
+    { "id": "tambourine", "rect": [570, 288, 49, 35],   "target": [594, 302], "pose": "tambourine",  "notes": [54], "heldMs": 200 },
+    { "id": "woodblock",  "rect": [541, 326, 46, 30],   "target": [565, 340], "pose": "woodblock",   "notes": [63, 56, 60, 61, 62, 64], "heldMs": 200 },
+    { "id": "fx_pad",     "rect": [352, 330, 46, 42],   "target": [374, 350], "pose": "fx",          "notes": [58], "heldMs": 200 },
+    { "id": "shaker",     "rect": [318, 356, 24, 20],   "target": [330, 366], "pose": "shaker",      "notes": [70, 69], "heldMs": 200 }
   ],
   "animation": { "strikeMs": 85, "recoveryMs": 85, "hitFlashMs": 125, "bounceMs": 90, "alternateMs": 220, "sameTickMs": 35 },
-  "sameTickPriority": ["crash", "ride", "snare", "floor_tom", "rack_tom", "closed_hat", "tambourine", "woodblock", "kick"],
+  "sameTickPriority": ["crash", "ride", "snare", "floor_tom", "rack_tom", "closed_hat", "tambourine", "woodblock", "avatar", "fx_pad", "shaker", "kick"],
   "rooms": [
     { "id": "bedroom",    "name": "Bedroom Indie" },
     { "id": "vintage",    "name": "Vintage 70s" },

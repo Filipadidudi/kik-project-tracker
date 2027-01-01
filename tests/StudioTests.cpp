@@ -78,6 +78,30 @@ struct StudioTests final : juce::UnitTest
             }
         }
 
+        beginTest ("On each tom, the stick shows in front of the drum");
+        for (const auto& [note, pose] : { std::pair<int, const char*> { 41, "floor_tom" }, { 48, "rack_tom" } })
+        {
+            StudioAnimator animator (scene);
+            animator.hit (note, 1.0f, 0.0);
+            expectEquals (animator.getFrame (20.0, 2).pose, juce::String (pose));
+            expect (assets->getPoseFront (pose).isValid(), pose);
+        }
+
+        beginTest ("An object in the drummer's hands leaves the floor, then comes back");
+        for (const auto& [note, id] : { std::pair<int, const char*> { 54, "tambourine" }, { 63, "woodblock" }, { 58, "fx_pad" }, { 70, "shaker" } })
+        {
+            StudioAnimator animator (scene);
+            const auto layer = layerIndex (scene, id);
+            expect (! animator.getFrame (0.0, 2).layers[layer].isHeld, id);
+            animator.hit (note, 1.0f, 1000.0);
+            expect (animator.getFrame (1150.0, 2).layers[layer].isHeld, id);
+            expect (! animator.getFrame (1201.0, 2).layers[layer].isHeld, id);
+            // Another instrument takes the drummer's hands: the object is put down.
+            animator.hit (note, 1.0f, 2000.0);
+            animator.hit (38, 1.0f, 2100.0);
+            expect (! animator.getFrame (2110.0, 2).layers[layer].isHeld, id);
+        }
+
         beginTest ("Harder hits move more");
         {
             StudioAnimator soft (scene), hard (scene);
@@ -119,6 +143,7 @@ struct StudioTests final : juce::UnitTest
             for (const auto& layer : scene.layers)
                 if (layer.target)
                     expectEquals (view.getNoteAt (view.sceneToLocal (*layer.target)), layer.notes.front(), layer.id);
+            expectEquals (view.getNoteAt (view.sceneToLocal ({ 380, 130 })), 39, "the drummer claps");
             expectEquals (view.getNoteAt (view.sceneToLocal ({ 5, 5 })), -1);
             expectEquals (view.getNoteAt ({ -50, -50 }), -1);
         }

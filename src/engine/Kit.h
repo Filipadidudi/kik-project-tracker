@@ -12,6 +12,7 @@ namespace ks
 /** Decoded audio, entirely in memory. */
 struct SampleData
 {
+    juce::String name;  ///< Shown to the user. Never touched by the audio thread.
     juce::AudioBuffer<float> audio;
     double sampleRate = 48000.0;
 };

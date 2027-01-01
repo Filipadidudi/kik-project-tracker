@@ -23,15 +23,9 @@ struct SceneManifest
         juce::String alternate;                  ///< Sprite shown after alternateNotes (open hi-hat).
         std::vector<int> alternateNotes;
         int bounce = 3;
+        double heldMs = 0;                       ///< > 0: the drummer picks the object up for this long.
         int priority = 1000;                     ///< Lowest wins when hits coincide.
         bool isAvatar = false;
-    };
-
-    /** Drummer movement for sounds that have no visible instrument. */
-    struct Gesture
-    {
-        juce::String pose;
-        std::vector<int> notes;
     };
 
     struct Room
@@ -43,7 +37,6 @@ struct SceneManifest
     juce::String idlePose, recoveryPose;
     std::map<juce::String, juce::Path> frontAreas; ///< By pose: part drawn over the drums.
     std::vector<Layer> layers;       ///< Back to front.
-    std::vector<Gesture> gestures;
     std::vector<Room> rooms;
     double strikeMs = 85, recoveryMs = 85, flashMs = 125, bounceMs = 90, alternateMs = 220, sameTickMs = 35;
 

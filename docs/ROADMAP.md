@@ -17,8 +17,8 @@ Automatique :
 
 Dans Ableton, par l'utilisateur :
 - [ ] KIK SNARE apparaît dans les plug-ins VST3 et s'ouvre sans erreur.
-- [ ] Un clip MIDI joue les 13 sons ; les pads s'allument en rythme.
-- [ ] Le tempo affiché suit celui de Live.
+- [ ] Un clip MIDI joue les 13 sons ; KIK frappe en rythme.
+- [ ] Le tempo affiché dans les réglages suit celui de Live.
 - [ ] Projet enregistré, fermé et rouvert : volume et taille de fenêtre conservés.
 
 ## Phase 1 — Moteur audio
@@ -70,16 +70,12 @@ scène animée remplace l'interface de test. Elle ne touche pas au moteur audio.
 - [ ] Ableton : animation fluide et synchronisée à l'oreille.
 - [ ] Décor associé automatiquement au kit, avec verrouillage (après la phase 2).
 
-### Sprites à fournir
-
-Le batteur n'a pas de pose pour ces frappes ; une pose approchante est utilisée :
-- ride (placée à sa gauche, alors que la pose crash vise la droite) ;
-- tom basse et tom aigu (la pose tom s'arrête au-dessus de la caisse claire) ;
-- tambourin et woodblock, posés au sol ;
-- clap, shaker et FX, qui n'ont pas non plus d'objet visible.
-
-Format : PNG 444 × 444 à fond transparent, même cadrage que les huit poses actuelles.
-
+- [x] Interface « pixel game » : accueil en une scène, fiche d'instrument, réglages.
+- [x] Une pose par type de frappe (extension de poses V2).
+- [ ] Boutons encore éteints, à brancher avec leur fonction : Play, volume, pitch, More
+      (phase 1) ; New Kit, Swap, Similar, Lock, précédent/suivant (phase 2) ; Groove, Mix,
+      MIDI, Tone, Room (phase 3) ; Match (phase 4).
+- [ ] « Remplacer un son en deux gestes » : cliquer l'instrument, puis Swap (phase 2).
 - [ ] Batteur animé par les vraies frappes et leur vélocité ; instruments cliquables.
 - [ ] Studios interchangeables sans interrompre le son ; pixels nets à toute taille.
 - [ ] Charge audio inchangée, interface ouverte ou fermée.

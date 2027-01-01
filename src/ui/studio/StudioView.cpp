@@ -1,5 +1,11 @@
 #include "ui/studio/StudioView.h"
 
+#include "core/Instrument.h"
+#include "ui/Theme.h"
+#include "ui/pixel/PixelArt.h"
+
+#include <algorithm>
+
 namespace ks
 {
 
@@ -49,6 +55,7 @@ juce::String StudioView::setRoom (const juce::String& id)
     const auto match = std::find_if (available.begin(), available.end(), [&] (const auto& r) { return r.id == id; });
     const auto& chosen = match != available.end() ? *match : available.front();
 
+    shownRoom = &chosen;
     room = assets->getRoom (chosen.id);
     needsRedraw = true;
     return chosen.id;
@@ -78,14 +85,16 @@ void StudioView::drawCanvas()
     {
         const auto& layer = getScene().layers[i];
         const auto& state = shown.layers[i];
+
+        if (state.isHeld)
+            continue; // Already drawn in the drummer's hands.
+
         const auto image = layer.isAvatar ? assets->getPose (shown.pose)
                                           : assets->getSprite (state.showAlternate ? layer.alternate : layer.id);
         g.drawImageAt (image, layer.area.getX() * scale, layer.area.getY() * scale + state.offset);
 
         if (state.flashSize > 0)
-        {
             drawImpact (g, *layer.target * scale, state.flashSize, state.flashIsBright);
-        }
     }
 
     for (const auto& layer : getScene().layers)
@@ -104,6 +113,41 @@ void StudioView::paint (juce::Graphics& g)
 {
     g.setImageResamplingQuality (juce::Graphics::lowResamplingQuality); // Nearest neighbour: crisp pixels.
     g.drawImage (canvas, getSceneBounds());
+
+    if (const auto note = hoveredNote >= 0 ? hoveredNote : selectedNote; note >= 0)
+        drawLabel (g, note);
+}
+
+void StudioView::drawLabel (juce::Graphics& g, int note) const
+{
+    const auto target = targetForNote (note);
+    const auto& layers = getScene().layers;
+    const auto layer = std::find_if (layers.begin(), layers.end(), [note] (const auto& l)
+    {
+        return std::find (l.notes.begin(), l.notes.end(), note) != l.notes.end();
+    });
+
+    if (! target || layer == layers.end())
+        return;
+
+    const juce::String text (getInfo (target->instrument).label);
+    const auto tip = sceneToLocal ({ layer->area.getCentreX(), layer->area.getY() - 2 });
+    const auto box = juce::Rectangle<int> (pixel::getTextWidth (text, 1) + 14, 18)
+                         .withCentre ({ tip.x, tip.y - 13 })
+                         .constrainedWithin (getLocalBounds().reduced (2));
+
+    pixel::fillNotched (g, box, theme::outline);
+    g.fillRect (juce::Rectangle<int> (9, 4).withCentre ({ box.getCentreX(), box.getBottom() + 1 }));
+    g.setColour (theme::cream);
+    g.fillRect (box.reduced (2));
+    g.fillRect (juce::Rectangle<int> (5, 3).withCentre ({ box.getCentreX(), box.getBottom() - 1 }));
+    pixel::drawCentredText (g, text, box, 1, theme::outline);
+}
+
+void StudioView::setSelectedNote (int note)
+{
+    selectedNote = note;
+    repaint();
 }
 
 juce::Point<int> StudioView::sceneToLocal (juce::Point<int> p) const
@@ -124,13 +168,13 @@ int StudioView::getNoteAt (juce::Point<int> position) const
     const auto point = ((position.toFloat() - bounds.getPosition()) * factor).toInt();
     const auto& layers = getScene().layers;
 
-    // Front to back, on the visible pixels only. The drummer lets clicks through.
+    // Front to back, on the visible pixels only.
     for (auto layer = layers.rbegin(); layer != layers.rend(); ++layer)
     {
         if (layer->notes.empty())
             continue;
 
-        const auto image = assets->getSprite (layer->id);
+        const auto image = layer->isAvatar ? assets->getPose (getScene().idlePose) : assets->getSprite (layer->id);
         const auto local = point - layer->area.getPosition() * scale;
 
         if (image.getBounds().contains (local) && image.getPixelAt (local.x, local.y).getAlpha() > 0)
@@ -149,17 +193,35 @@ int StudioView::getNoteAt (juce::Point<int> position) const
 
 void StudioView::mouseDown (const juce::MouseEvent& e)
 {
-    if (! e.mods.isLeftButtonDown() || ! onHit)
+    if (! e.mods.isLeftButtonDown())
         return;
 
-    if (const auto note = getNoteAt (e.getPosition()); note >= 0)
+    if (const auto note = getNoteAt (e.getPosition()); note < 0)
+    {
+        if (onBackgroundClick) onBackgroundClick();
+    }
+    else if (onHit)
+    {
         onHit (note);
+    }
 }
 
 void StudioView::mouseMove (const juce::MouseEvent& e)
 {
-    setMouseCursor (getNoteAt (e.getPosition()) >= 0 ? juce::MouseCursor::PointingHandCursor
-                                                     : juce::MouseCursor::NormalCursor);
+    const auto note = getNoteAt (e.getPosition());
+
+    if (note == hoveredNote)
+        return;
+
+    hoveredNote = note;
+    setMouseCursor (note >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    repaint();
+}
+
+void StudioView::mouseExit (const juce::MouseEvent&)
+{
+    hoveredNote = -1;
+    repaint();
 }
 
 } // namespace ks

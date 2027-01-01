@@ -7,7 +7,7 @@
                                          │
  MIDI, transport ─► PluginProcessor      │      PluginEditor (interface)
                         │                │         ▲            │
-                        ▼                │         │ HitEvent   │ clic sur un pad
+                        ▼                │         │ HitEvent   │ clic (instrument)
                     DrumEngine ──────────┼──► SpscQueue     SpscQueue ──► (audio)
                         │                │      LiveStatus (atomiques)
                         ▼                │
@@ -21,7 +21,8 @@
 | `src/core` | Instruments, mapping MIDI, file d'attente sans verrou | C++ seul |
 | `src/engine` | Kit en mémoire, 64 voix, lecture, choke du hi-hat, sons provisoires | core, `juce_audio_basics` |
 | `src/plugin` | Lien avec le DAW : blocs audio, MIDI, paramètres, sauvegarde | engine, ui |
-| `src/ui` | Fenêtre, pads, réglages | core, plugin |
+| `src/ui` | Écran de jeu, fiche d'instrument, réglages | core, plugin |
+| `src/ui/pixel` | Police et icônes bitmap, boutons et curseurs | `juce_gui_basics` |
 | `src/ui/studio` | Scène pixel art : description, animation (logique pure), images, affichage | `juce_gui_basics` |
 | `assets/studio` | Images fournies et `scene.json` | |
 | `tests` | Tests, capture d'écran, export des sons | tout |

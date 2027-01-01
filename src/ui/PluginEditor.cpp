@@ -2,79 +2,83 @@
 
 #include "ui/Theme.h"
 
+#include <cmath>
+
 namespace ks
 {
 
 namespace
 {
     constexpr float clickVelocity = 0.8f;
+    constexpr double messageSeconds = 2.0;
+    constexpr int topBarHeight = 47, bottomBarHeight = 57;
 
     juce::String utf8 (const char* text) { return juce::String::fromUTF8 (text); }
-
-    void setUpLabel (juce::Label& label, const juce::String& text, float size, int style, juce::Colour colour)
-    {
-        label.setText (text, juce::dontSendNotification);
-        label.setFont (juce::FontOptions (size, style));
-        label.setColour (juce::Label::textColourId, colour);
-        label.setInterceptsMouseClicks (false, false);
-    }
 }
 
 PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (p),
       pluginProcessor (p),
+      card (p.getKit()),
       masterAttachment (p.getParameters(), ParamIDs::masterGain, masterSlider),
       vblank (this, [this] (double now) { updateFrame (now); })
 {
-    setUpLabel (title, "KIK SNARE", 28.0f, juce::Font::bold, theme::accent);
-    setUpLabel (subtitle, utf8 ("v" KS_VERSION_STRING " \xc2\xb7 sons provisoires"),
-                14.0f, juce::Font::plain, theme::textDim);
-    setUpLabel (statusLine, {}, 14.0f, juce::Font::plain, theme::text);
-    setUpLabel (masterLabel, "Master", 14.0f, juce::Font::plain, theme::textDim);
-    masterLabel.setJustificationType (juce::Justification::centredRight);
+    setOpaque (true);
+    addAndMakeVisible (stage);
 
-    masterSlider.setColour (juce::Slider::thumbColourId, theme::accent);
-    masterSlider.setColour (juce::Slider::trackColourId, theme::outline);
-    masterSlider.setColour (juce::Slider::backgroundColourId, theme::panel);
-    masterSlider.setColour (juce::Slider::textBoxTextColourId, theme::text);
-    masterSlider.setColour (juce::Slider::textBoxOutlineColourId, theme::outline);
-    masterSlider.setTextValueSuffix (" dB");
-    masterSlider.setTitle ("Master");
+    for (auto* child : std::initializer_list<juce::Component*> { &previousRoom, &nextRoom, &masterSlider, &gear, &studio,
+                                                                 &playButton, &newKit, &groove, &match, &mix, &midi })
+        stage.addAndMakeVisible (child);
 
-    for (auto* child : std::initializer_list<juce::Component*> { &title, &subtitle, &statusLine, &masterLabel, &masterSlider, &roomSelector, &studio })
-        addAndMakeVisible (child);
+    for (auto* child : std::initializer_list<juce::Component*> { &card, &settings, &toast })
+        stage.addChildComponent (child);
 
-    for (std::size_t i = 0; i < pads.size(); ++i)
+    toast.setInterceptsMouseClicks (false, false);
+
+    previousRoom.setTitle (utf8 ("D\xc3\xa9" "cor pr\xc3\xa9" "c\xc3\xa9" "dent"));
+    nextRoom.setTitle (utf8 ("D\xc3\xa9" "cor suivant"));
+    previousRoom.onClick = [this] { changeRoom (-1); };
+    nextRoom.onClick = [this] { changeRoom (1); };
+    gear.setTitle (utf8 ("R\xc3\xa9glages"));
+    gear.onClick = [this] { showSettings (! settings.isVisible()); };
+
+    masterSlider.setTitle ("Volume");
+    masterSlider.onValueChange = [this]
     {
-        pads[i] = std::make_unique<PadComponent> (instrumentAt (i));
-        pads[i]->onHit = [this] (Instrument instrument) { pluginProcessor.auditionNote (getInfo (instrument).mainNote, clickVelocity); };
-        pads[i]->setRepaintsOnMouseActivity (true);
-        addAndMakeVisible (*pads[i]);
-    }
-
-    studio.onHit = [this] (int note) { pluginProcessor.auditionNote (note, clickVelocity); };
-
-    const auto& rooms = studio.getScene().rooms;
-    const auto currentRoom = studio.setRoom (pluginProcessor.getStudioRoom());
-
-    for (int i = 0; i < static_cast<int> (rooms.size()); ++i)
-    {
-        roomSelector.addItem (rooms[static_cast<std::size_t> (i)].name, i + 1);
-
-        if (rooms[static_cast<std::size_t> (i)].id == currentRoom)
-            roomSelector.setSelectedId (i + 1, juce::dontSendNotification);
-    }
-
-    roomSelector.setTitle (utf8 ("D\xc3\xa9"  "cor"));
-    roomSelector.setColour (juce::ComboBox::backgroundColourId, theme::panel);
-    roomSelector.setColour (juce::ComboBox::outlineColourId, theme::outline);
-    roomSelector.setColour (juce::ComboBox::textColourId, theme::text);
-    roomSelector.setColour (juce::ComboBox::arrowColourId, theme::accent);
-    roomSelector.onChange = [this]
-    {
-        const auto& chosen = studio.getScene().rooms[static_cast<std::size_t> (roomSelector.getSelectedItemIndex())];
-        pluginProcessor.setStudioRoom (studio.setRoom (chosen.id));
+        if (masterSlider.isMouseButtonDown())
+            showMessage ("Volume " + juce::String (masterSlider.getValue(), 1) + " dB");
     };
+
+    // Functions of later phases: visible where they will be, but switched off.
+    const auto switchOff = [this] (PixelButton& button, const juce::String& name, const juce::String& arrival)
+    {
+        button.setTitle (name + " (" + arrival + ")");
+        button.setSwitchedOff (true);
+        button.onClick = [this, text = name + " : " + arrival] { showMessage (text); };
+    };
+
+    switchOff (playButton, "Lecture", "phase 1");
+    switchOff (newKit, "New Kit", "phase 2");
+    switchOff (groove, "Groove", "phase 3");
+    switchOff (match, "Match", "phase 4");
+    switchOff (mix, "Mix", "phase 3");
+    switchOff (midi, "Export MIDI", "phase 3");
+
+    studio.onHit = [this] (int note)
+    {
+        play (note);
+        showCard (note);
+    };
+    studio.onBackgroundClick = [this] { showCard (-1); };
+
+    card.onClose = [this] { showCard (-1); };
+    card.onAudition = [this] (int note) { play (note); };
+    card.onUnavailable = [this] (const juce::String& text) { showMessage (text); };
+    settings.onClose = [this] { showSettings (false); };
+    settings.onAudition = [this] (int note) { play (note); };
+
+    studio.setRoom (pluginProcessor.getStudioRoom());
+    stage.roomName = studio.getRoom().name;
 
     // Hits queued while no interface was open are stale.
     for (HitEvent stale; pluginProcessor.popHit (stale);) {}
@@ -83,91 +87,204 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     const auto size = pluginProcessor.getEditorSize();
     setResizable (true, true);
     setResizeLimits (minWidth, minHeight, maxWidth, maxHeight);
+    resizableCorner->setLookAndFeel (&cornerLook);
     setSize (juce::jlimit (minWidth, maxWidth, size.x), juce::jlimit (minHeight, maxHeight, size.y));
     updateFrame (0.0);
 }
 
+PluginEditor::~PluginEditor()
+{
+    if (resizableCorner != nullptr)
+        resizableCorner->setLookAndFeel (nullptr);
+}
+
+void PluginEditor::play (int note)
+{
+    pluginProcessor.auditionNote (note, clickVelocity);
+}
+
+void PluginEditor::showCard (int note)
+{
+    if (note >= 0)
+    {
+        showSettings (false);
+        card.showNote (note);
+    }
+
+    card.setVisible (note >= 0);
+    studio.setSelectedNote (note);
+}
+
+void PluginEditor::showSettings (bool shouldShow)
+{
+    if (shouldShow)
+        showCard (-1);
+
+    settings.setVisible (shouldShow);
+}
+
+void PluginEditor::changeRoom (int step)
+{
+    const auto& rooms = studio.getScene().rooms;
+    const auto count = static_cast<int> (rooms.size());
+    int current = 0;
+
+    while (rooms[static_cast<std::size_t> (current)].id != studio.getRoom().id)
+        ++current;
+
+    studio.setRoom (rooms[static_cast<std::size_t> (((current + step) % count + count) % count)].id);
+    pluginProcessor.setStudioRoom (studio.getRoom().id);
+    stage.roomName = studio.getRoom().name;
+    stage.repaint();
+}
+
+void PluginEditor::showMessage (const juce::String& text)
+{
+    toast.text = text;
+    toastEnd = lastFrameTime + messageSeconds;
+
+    const auto area = studio.getBounds();
+    toast.setBounds (area.withSizeKeepingCentre (pixel::getTextWidth (text, 1) + 20, 21).withY (area.getBottom() - 29));
+    toast.setVisible (true);
+    toast.repaint();
+}
+
+void PluginEditor::setPixelDensity (int density)
+{
+    pixelDensity = density;
+    resized();
+}
+
+float PluginEditor::findScale() const
+{
+    auto density = pixelDensity;
+
+    if (density == 0)
+    {
+        const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds());
+        density = display != nullptr ? juce::jmax (1, juce::roundToInt (display->scale)) : 1;
+    }
+
+    const auto fit = juce::jmin (static_cast<float> (getWidth()) / canvasWidth, static_cast<float> (getHeight()) / canvasHeight);
+    return juce::jmax (1.0f, std::floor (fit * static_cast<float> (density) + 0.001f) / static_cast<float> (density));
+}
+
 void PluginEditor::updateFrame (double nowSeconds)
 {
-    const auto elapsedSeconds = lastFrameTime > 0.0 ? nowSeconds - lastFrameTime : 0.0;
     lastFrameTime = nowSeconds;
 
-    for (auto& pad : pads)
-        pad->advance (elapsedSeconds);
+    // The window may have moved to a display with another pixel density.
+    if (! juce::approximatelyEqual (findScale(), scale))
+        resized();
 
     for (HitEvent hit; pluginProcessor.popHit (hit);)
-    {
-        pads[indexOf (hit.instrument)]->flash (hit.velocity);
         studio.hit (hit.note, hit.velocity, nowSeconds * 1000.0);
-    }
 
     studio.updateFrame (nowSeconds * 1000.0);
 
-    statusLine.setText (describeStatus(), juce::dontSendNotification);
+    if (settings.isVisible())
+        settings.update (pluginProcessor.getStatus());
+
+    if (toast.isVisible() && nowSeconds >= toastEnd)
+        toast.setVisible (false);
 }
 
-juce::String PluginEditor::describeStatus() const
+juce::Rectangle<int> PluginEditor::getStudioArea (juce::Rectangle<int> canvas)
 {
-    const auto& status = pluginProcessor.getStatus();
-    const auto separator = utf8 ("  \xc2\xb7  ");
-    juce::String text;
-
-    if (status.hostProvidesTempo.load())
-        text << juce::String (status.bpm.load(), 2) << " BPM" << separator
-             << (status.isPlaying.load() ? "Lecture" : utf8 ("Arr\xc3\xaat")) << separator
-             << "Temps " << juce::String (status.ppqPosition.load(), 1);
-    else
-        text << "Pas de tempo fourni par le DAW";
-
-    text << separator << juce::String (status.sampleRate.load() / 1000.0, 1) << " kHz"
-         << separator << status.blockSize.load() << " samples"
-         << separator << status.activeVoices.load() << " voix";
-
-    return text;
+    return canvas.withTrimmedTop (topBarHeight).withTrimmedBottom (bottomBarHeight).withTrimmedLeft (8).withTrimmedRight (7);
 }
 
 void PluginEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (theme::background);
+    g.fillAll (theme::outline);
 }
 
 void PluginEditor::resized()
 {
     pluginProcessor.setEditorSize (getWidth(), getHeight());
 
-    auto area = getLocalBounds().reduced (16);
+    scale = findScale();
+    const auto width = static_cast<int> (static_cast<float> (getWidth()) / scale);
+    const auto height = static_cast<int> (static_cast<float> (getHeight()) / scale);
+    stage.setTransform (juce::AffineTransform::scale (scale));
+    stage.setBounds (0, 0, width, height);
 
-    auto header = area.removeFromTop (40);
-    auto master = header.removeFromRight (juce::jmin (280, header.getWidth() / 3));
-    masterLabel.setBounds (master.removeFromLeft (60));
-    masterSlider.setBounds (master);
-    roomSelector.setBounds (header.removeFromRight (170).reduced (0, 6));
-    title.setBounds (header.removeFromLeft (172));
-    subtitle.setBounds (header);
+    // Positions measured on the 640 x 418 mock-ups.
+    const auto extra = width - canvasWidth;
+    const auto selectorX = 158 + extra / 2;
+    previousRoom.setBounds (selectorX, 8, 28, 32);
+    stage.nameArea = { selectorX + 32, 8, 224, 32 };
+    nextRoom.setBounds (selectorX + 260, 8, 28, 32);
+    stage.speakerArea = { 464 + extra, 15, 18, 12 };
+    masterSlider.setBounds (487 + extra, 11, 72, 21);
+    gear.setBounds (576 + extra, 8, 52, 32);
 
-    statusLine.setBounds (area.removeFromBottom (24));
-    area.removeFromBottom (4);
+    const auto studioArea = getStudioArea (stage.getLocalBounds());
+    studio.setBounds (studioArea);
+    card.setBounds (studioArea.getRight() - 8 - InstrumentCard::width, studioArea.getY() + (studioArea.getHeight() - InstrumentCard::height) / 2,
+                    InstrumentCard::width, InstrumentCard::height);
+    settings.setBounds (studioArea.withSizeKeepingCentre (SettingsPanel::width, SettingsPanel::height));
 
-    // 13 pads on two rows: 7 + 6. The studio takes everything that is left.
-    constexpr int gap = 6;
-    constexpr std::array<int, 2> padsPerRow { 7, 6 };
-    const auto rowHeight = juce::jlimit (44, 80, area.getHeight() / 10);
-    auto padArea = area.removeFromBottom (2 * rowHeight + gap);
-    std::size_t next = 0;
-
-    for (const auto count : padsPerRow)
+    const auto placeButton = [&] (PixelButton& button, int left, int right)
     {
-        auto row = padArea.removeFromTop (rowHeight);
-        padArea.removeFromTop (gap);
+        const auto x = left * width / canvasWidth;
+        button.setBounds (x, height - 47, right * width / canvasWidth - x, 38);
+    };
 
-        for (int i = count; i > 0; --i)
-        {
-            pads[next++]->setBounds (row.removeFromLeft ((row.getWidth() - (i - 1) * gap) / i));
-            row.removeFromLeft (gap);
-        }
+    placeButton (playButton, 10, 61);
+    placeButton (newKit, 68, 201);
+    placeButton (groove, 207, 326);
+    placeButton (match, 332, 437);
+    placeButton (mix, 443, 525);
+    placeButton (midi, 531, 630);
+}
+
+void PluginEditor::Stage::paint (juce::Graphics& g)
+{
+    const auto area = getLocalBounds();
+    g.fillAll (theme::outline);
+    g.setColour (theme::background);
+    g.fillRect (area.reduced (3));
+
+    // Logo, with a hard shadow.
+    for (const auto shadow : { true, false })
+    {
+        const auto offset = shadow ? 1 : 0;
+        pixel::drawText (g, "KIK", { 11 + offset, 11 + offset }, 3, shadow ? theme::outline : theme::orange);
+        pixel::drawText (g, "SNARE", { 65 + offset, 11 + offset }, 3, shadow ? theme::outline : theme::cream);
     }
 
-    studio.setBounds (area.withTrimmedTop (8).withTrimmedBottom (10));
+    pixel::fillNotched (g, nameArea, theme::outline);
+    const auto face = nameArea.reduced (2).withTrimmedBottom (3);
+    g.setColour (theme::cream);
+    g.fillRect (face);
+    g.setColour (theme::creamShade);
+    g.fillRect (face.withTop (face.getBottom() - 3));
+    pixel::drawCentredText (g, pixel::shortenToFit (roomName, 2, face.getWidth()), face.withTrimmedBottom (2), 2, theme::outline);
+    pixel::drawIcon (g, pixel::Icon::speaker, speakerArea.getPosition(), theme::cream);
+
+    const auto studioArea = getStudioArea (area);
+    g.setColour (theme::outline);
+    g.fillRect (area.reduced (6, 0).withY (42).withHeight (2));
+    g.fillRect (studioArea.expanded (2));
+    g.setColour (theme::green);
+    g.fillRect (area.reduced (7, 0).withY (studioArea.getBottom() + 4).withHeight (1));
+}
+
+void PluginEditor::CornerLook::drawCornerResizer (juce::Graphics& g, int width, int height, bool isMouseOver, bool isMouseDragging)
+{
+    g.setColour (isMouseOver || isMouseDragging ? theme::cream : theme::greenLight);
+
+    for (const auto& dot : { juce::Point<int> (1, 1), { 2, 1 }, { 1, 2 } })
+        g.fillRect (width - 2 - dot.x * 4, height - 2 - dot.y * 4, 3, 3);
+}
+
+void PluginEditor::Toast::paint (juce::Graphics& g)
+{
+    pixel::fillNotched (g, getLocalBounds(), theme::outline);
+    g.setColour (theme::cream);
+    g.fillRect (getLocalBounds().reduced (2));
+    pixel::drawCentredText (g, text, getLocalBounds(), 1, theme::outline);
 }
 
 } // namespace ks

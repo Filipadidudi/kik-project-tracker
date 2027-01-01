@@ -224,6 +224,9 @@ std::shared_ptr<const Kit> createPlaceholderKit()
         };
     });
 
+    for (auto& sample : kit->samples)
+        sample.name = "Provisoire";
+
     return kit;
 }
 

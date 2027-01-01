@@ -20,6 +20,7 @@ public:
         int flashSize = 0;           ///< 0 when there is no impact flash.
         bool flashIsBright = false;
         bool showAlternate = false;
+        bool isHeld = false;         ///< In the drummer's hands, so not on the floor.
 
         bool operator== (const LayerState&) const = default;
     };
@@ -44,12 +45,13 @@ private:
         int count = 0;
     };
 
-    void strikePose (const juce::String& pose, int priority, double now);
+    void strikePose (const juce::String& pose, std::size_t layer, double now);
 
     const SceneManifest& scene;
     std::vector<LayerHit> hits;
     juce::String activePose;
-    int activePriority = 0;
+    std::size_t activeLayer = 0;
+    double strikeMs = 0;
     double poseTime = -1.0e9;
 };
 

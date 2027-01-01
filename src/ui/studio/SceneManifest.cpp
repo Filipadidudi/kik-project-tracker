@@ -26,8 +26,7 @@ namespace
 juce::StringArray SceneManifest::getPoses() const
 {
     juce::StringArray poses { idlePose, recoveryPose };
-    for (const auto& layer : layers)     poses.mergeArray (layer.poses);
-    for (const auto& gesture : gestures) poses.addIfNotAlreadyThere (gesture.pose);
+    for (const auto& layer : layers) poses.mergeArray (layer.poses);
     poses.removeEmptyStrings();
     return poses;
 }
@@ -114,16 +113,15 @@ std::optional<SceneManifest> SceneManifest::parse (const juce::String& json)
         if (item.hasProperty ("bounce"))
             layer.bounce = static_cast<int> (item["bounce"]);
 
+        if (item.hasProperty ("heldMs"))
+            layer.heldMs = static_cast<double> (item["heldMs"]);
+
         if (const auto* priorities = root["sameTickPriority"].getArray())
             if (const auto index = priorities->indexOf (juce::var (layer.id)); index >= 0)
                 layer.priority = index;
 
         scene.layers.push_back (std::move (layer));
     }
-
-    if (const auto* gestures = root["gestures"].getArray())
-        for (const auto& item : *gestures)
-            scene.gestures.push_back ({ item["pose"].toString(), readInts (item["notes"]) });
 
     for (const auto& item : *rooms)
         scene.rooms.push_back ({ item["id"].toString(), item["name"].toString() });
