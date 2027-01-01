@@ -17,6 +17,8 @@
 - Encore éteints : New Kit, Similar et Lock (phase 2), Tone et Room (phase 3), Match
   (phase 4).
 - Les projets enregistrés avec la version 0.2.0 s'ouvrent toujours.
+- L'installateur prend la version la plus récente des Téléchargements et l'affiche ; il
+  réinstallait l'ancienne si son dossier y était resté.
 
 ## 0.2.0 — Direction pixel game
 

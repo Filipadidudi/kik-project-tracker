@@ -58,6 +58,16 @@ jobs:
           ditto -c -k --sequesterRsrc dist/stage dist/package/KIK-SNARE.zip
           cp scripts/installer-mac.sh dist/package/installer.sh
           bash dist/package/installer.sh
+          # Second download next to an older one, as macOS names it, script piped in.
+          version=$(sed -nE 's/^project\(KikSnare VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
+          old="$HOME/Downloads/KIK-SNARE-macOS"
+          mkdir -p "$old" old
+          ditto dist/stage old
+          plutil -replace CFBundleShortVersionString -string 0.0.1 "old/KIK SNARE.vst3/Contents/Info.plist"
+          ditto -c -k --sequesterRsrc old "$old/KIK-SNARE.zip"
+          ditto dist/package "$old 2"
+          bash < scripts/installer-mac.sh | tee install.log
+          grep -q "Terminé : KIK SNARE $version est installé" install.log
 
       - name: Validate VST3 (pluginval, strictness 10)
         run: |
