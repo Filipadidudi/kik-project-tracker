@@ -20,6 +20,7 @@ namespace ParamIDs
 /** A hit that was just played, for the interface to animate. */
 struct HitEvent
 {
+    int note;
     Instrument instrument;
     float velocity;
 };
@@ -44,7 +45,7 @@ public:
     static constexpr int stateSchemaVersion = 1;
 
     static constexpr int defaultEditorWidth = 900;
-    static constexpr int defaultEditorHeight = 560;
+    static constexpr int defaultEditorHeight = 680;
 
     PluginProcessor();
 
@@ -76,8 +77,8 @@ public:
     //==============================================================================
     // Interface side. Call these from the message thread only.
 
-    /** Plays a pad on the next audio block. */
-    void auditionPad (Instrument, float velocity) noexcept;
+    /** Plays a note on the next audio block. */
+    void auditionNote (int midiNote, float velocity) noexcept;
 
     bool popHit (HitEvent& event) noexcept { return hitsForUi.pop (event); }
     const LiveStatus& getStatus() const noexcept { return status; }
@@ -86,10 +87,20 @@ public:
     juce::Point<int> getEditorSize() const noexcept;
     void setEditorSize (int width, int height) noexcept;
 
+    /** Id of the chosen studio room. Independent of the sounds. */
+    juce::String getStudioRoom() const;
+    void setStudioRoom (const juce::String& id);
+
 private:
-    void playHit (Instrument, float velocity, float semitones) noexcept;
+    void playNote (int note, float velocity) noexcept;
     void handleMidi (const juce::MidiMessageMetadata&) noexcept;
     void updateTransportStatus() noexcept;
+
+    struct AuditionEvent
+    {
+        int note;
+        float velocity;
+    };
 
     DrumEngine engine;
     juce::AudioProcessorValueTreeState parameters;
@@ -98,10 +109,13 @@ private:
 
     LiveStatus status;
     SpscQueue<HitEvent, 256> hitsForUi;      ///< audio -> interface
-    SpscQueue<HitEvent, 64> padsFromUi;      ///< interface -> audio
+    SpscQueue<AuditionEvent, 64> notesFromUi; ///< interface -> audio
 
     std::atomic<int> editorWidth { defaultEditorWidth };
     std::atomic<int> editorHeight { defaultEditorHeight };
+
+    juce::CriticalSection roomLock;          ///< Never taken by the audio thread.
+    juce::String studioRoom;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

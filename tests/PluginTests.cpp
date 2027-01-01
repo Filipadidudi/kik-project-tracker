@@ -121,7 +121,7 @@ struct PluginTests final : juce::UnitTest
                 juce::MidiBuffer midi;
                 midi.addEvents (pattern, block * 256, 256, -block * 256);
                 midi.addEvent (juce::MidiMessage::createSysExMessage (sysex.data(), static_cast<int> (sysex.size())), 10);
-                processor.auditionPad (Instrument::fx, 0.5f);
+                processor.auditionNote (58, 0.5f);
 
                 const AllocationGuard guard;
                 processor.processBlock (buffer, midi);
@@ -144,7 +144,7 @@ struct PluginTests final : juce::UnitTest
             juce::AudioBuffer<float> buffer (2, 256);
             juce::MidiBuffer midi;
             midi.addEvent (juce::MidiMessage::noteOn (10, 38, 1.0f), 0);
-            processor.auditionPad (Instrument::kick, 0.8f);
+            processor.auditionNote (36, 0.8f);
             processor.processBlock (buffer, midi);
 
             HitEvent hit {};
@@ -178,11 +178,13 @@ struct PluginTests final : juce::UnitTest
             const auto saved = setParameter (source, -7.5f);
             expectWithinAbsoluteError (saved, -7.5f, 0.06f);
             source.setEditorSize (1200, 800);
+            source.setStudioRoom ("garage");
             juce::MemoryBlock state;
             source.getStateInformation (state);
             restored.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
             expectWithinAbsoluteError (readParameter (restored), saved, 1.0e-4f);
             expect (restored.getEditorSize() == juce::Point<int> (1200, 800));
+            expectEquals (restored.getStudioRoom(), juce::String ("garage"));
         }
 
         beginTest ("Damaged state is ignored and keeps the current settings");
@@ -211,11 +213,11 @@ struct PluginTests final : juce::UnitTest
                 std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
                 expectEquals (editor->getWidth(), 1000);
                 expectEquals (editor->getHeight(), 700);
-                editor->setSize (720, 480);
+                editor->setSize (720, 560);
             }
             std::unique_ptr<juce::AudioProcessorEditor> reopened (processor.createEditor());
             expectEquals (reopened->getWidth(), 720);
-            expectEquals (reopened->getHeight(), 480);
+            expectEquals (reopened->getHeight(), 560);
         }
 
         beginTest ("CPU cost");

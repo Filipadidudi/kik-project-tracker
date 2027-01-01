@@ -4,11 +4,11 @@
 
 namespace ks::theme
 {
-    // Temporary palette: replaced by the pixel art assets in phase 5.
-    inline const juce::Colour background { 0xff17141f };
-    inline const juce::Colour panel      { 0xff241f30 };
-    inline const juce::Colour outline    { 0xff3c3450 };
-    inline const juce::Colour text       { 0xfff4eee0 };
-    inline const juce::Colour textDim    { 0xffaba2bd };
-    inline const juce::Colour accent     { 0xffffb454 };
+    // Palette of the visual pack 01 (preview.html).
+    inline const juce::Colour background { 0xff161916 };
+    inline const juce::Colour panel      { 0xff262d24 };
+    inline const juce::Colour outline    { 0xff6e6f56 };
+    inline const juce::Colour text       { 0xffeee8d7 };
+    inline const juce::Colour textDim    { 0xffb6baaa };
+    inline const juce::Colour accent     { 0xffe8b778 };
 }

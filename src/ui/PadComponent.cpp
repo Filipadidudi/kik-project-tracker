@@ -49,15 +49,15 @@ void PadComponent::paint (juce::Graphics& g)
     g.drawRect (area, 2);
 
     const auto height = static_cast<float> (area.getHeight());
-    auto content = area.reduced (8);
+    auto content = area.reduced (4);
 
     g.setColour (lit ? theme::background : theme::textDim);
-    g.setFont (juce::FontOptions (juce::jlimit (11.0f, 18.0f, height * 0.15f)));
-    g.drawText (noteName, content.removeFromBottom (content.getHeight() / 3), juce::Justification::centred);
+    g.setFont (juce::FontOptions (juce::jlimit (11.0f, 16.0f, height * 0.24f)));
+    g.drawText (noteName, content.removeFromBottom (content.getHeight() * 2 / 5), juce::Justification::centred);
 
     g.setColour (lit ? theme::background : theme::text);
-    g.setFont (juce::FontOptions (juce::jlimit (13.0f, 26.0f, height * 0.2f), juce::Font::bold));
-    g.drawFittedText (getName(), content, juce::Justification::centredBottom, 1);
+    g.setFont (juce::FontOptions (juce::jlimit (13.0f, 22.0f, height * 0.32f), juce::Font::bold));
+    g.drawFittedText (getName(), content, juce::Justification::centred, 1);
 }
 
 void PadComponent::mouseDown (const juce::MouseEvent& e)

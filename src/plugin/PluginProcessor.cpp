@@ -16,6 +16,7 @@ namespace
         const juce::Identifier editor { "EDITOR" };
         const juce::Identifier width { "width" };
         const juce::Identifier height { "height" };
+        const juce::Identifier room { "room" };
     }
 
     constexpr float minGainDb = -60.0f;
@@ -71,8 +72,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     updateTransportStatus();
 
-    for (HitEvent pad; padsFromUi.pop (pad);)
-        playHit (pad.instrument, pad.velocity, 0.0f);
+    for (AuditionEvent event; notesFromUi.pop (event);)
+        playNote (event.note, event.velocity);
 
     // Render up to each event so hits land on their exact sample.
     int rendered = 0;
@@ -93,12 +94,17 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     status.activeVoices.store (engine.getNumActiveVoices(), std::memory_order_relaxed);
 }
 
-void PluginProcessor::playHit (Instrument instrument, float velocity, float semitones) noexcept
+void PluginProcessor::playNote (int note, float velocity) noexcept
 {
-    engine.trigger (instrument, velocity, semitones);
+    const auto target = targetForNote (note);
+
+    if (! target)
+        return;
+
+    engine.trigger (target->instrument, velocity, target->semitones);
 
     // Dropped when no interface is reading: a missed flash never matters.
-    hitsForUi.push ({ instrument, velocity });
+    hitsForUi.push ({ note, target->instrument, velocity });
 }
 
 void PluginProcessor::handleMidi (const juce::MidiMessageMetadata& metadata) noexcept
@@ -113,8 +119,7 @@ void PluginProcessor::handleMidi (const juce::MidiMessageMetadata& metadata) noe
 
     if (type == 0x90 && value > 0)
     {
-        if (const auto target = targetForNote (number))
-            playHit (target->instrument, static_cast<float> (value) / 127.0f, target->semitones);
+        playNote (number, static_cast<float> (value) / 127.0f);
     }
     else if (type == 0xb0 && (number == 120 || number == 123))  // All sound off, all notes off
     {
@@ -145,9 +150,21 @@ void PluginProcessor::updateTransportStatus() noexcept
     status.hostProvidesTempo.store (hasTempo, relaxed);
 }
 
-void PluginProcessor::auditionPad (Instrument instrument, float velocity) noexcept
+void PluginProcessor::auditionNote (int midiNote, float velocity) noexcept
 {
-    padsFromUi.push ({ instrument, velocity });
+    notesFromUi.push ({ midiNote, velocity });
+}
+
+juce::String PluginProcessor::getStudioRoom() const
+{
+    const juce::ScopedLock lock (roomLock);
+    return studioRoom;
+}
+
+void PluginProcessor::setStudioRoom (const juce::String& id)
+{
+    const juce::ScopedLock lock (roomLock);
+    studioRoom = id;
 }
 
 juce::Point<int> PluginProcessor::getEditorSize() const noexcept
@@ -177,6 +194,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destination)
     juce::ValueTree editor (StateIDs::editor);
     editor.setProperty (StateIDs::width, size.x, nullptr);
     editor.setProperty (StateIDs::height, size.y, nullptr);
+    editor.setProperty (StateIDs::room, getStudioRoom(), nullptr);
     root.appendChild (editor, nullptr);
 
     if (const auto xml = root.createXml())
@@ -197,8 +215,11 @@ void PluginProcessor::setStateInformation (const void* data, int size)
         parameters.replaceState (saved.createCopy());
 
     if (const auto editor = root.getChildWithName (StateIDs::editor); editor.isValid())
+    {
         setEditorSize (editor.getProperty (StateIDs::width, defaultEditorWidth),
                        editor.getProperty (StateIDs::height, defaultEditorHeight));
+        setStudioRoom (editor.getProperty (StateIDs::room).toString());
+    }
 }
 
 } // namespace ks

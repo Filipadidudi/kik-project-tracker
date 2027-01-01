@@ -21,7 +21,9 @@
 | `src/core` | Instruments, mapping MIDI, file d'attente sans verrou | C++ seul |
 | `src/engine` | Kit en mémoire, 64 voix, lecture, choke du hi-hat, sons provisoires | core, `juce_audio_basics` |
 | `src/plugin` | Lien avec le DAW : blocs audio, MIDI, paramètres, sauvegarde | engine, ui |
-| `src/ui` | Interface de test | core, plugin |
+| `src/ui` | Fenêtre, pads, réglages | core, plugin |
+| `src/ui/studio` | Scène pixel art : description, animation (logique pure), images, affichage | `juce_gui_basics` |
+| `assets/studio` | Images fournies et `scene.json` | |
 | `tests` | Tests, capture d'écran, export des sons | tout |
 
 Les dépendances vont toujours vers `core`. Le moteur ignore qu'une interface existe.
@@ -36,7 +38,6 @@ Les dépendances vont toujours vers `core`. Le moteur ignore qu'une interface ex
 | `src/mix` | 3 | Traitements par canal, envois, macros | audio |
 | `src/extract` | 4 | Transitoires, classification, transcription avec confiance | arrière-plan |
 | `src/export` | 3 | MIDI et WAV | arrière-plan |
-| `src/ui/studio` | 5 | Sprites, animation, thèmes décrits par manifests | interface |
 
 Chaque écran (PLAY, GROOVE, EXTRACT, MIX, LIBRARY) sera un composant d'interface
 au-dessus de ces modules, sans logique musicale propre.

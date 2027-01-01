@@ -14,6 +14,8 @@ sans jargon, avec des instructions de test pour Ableton Live sur Mac.
 cmake --preset release && cmake --build --preset release
 build/release/KikSnareTests_artefacts/Release/KikSnareTests      # Linux : préfixer par xvfb-run -a
 build/release/KikSnareTests_artefacts/Release/KikSnareTests --screenshot=ui.png
+build/release/KikSnareTests_artefacts/Release/KikSnareTests --screenshot=ui.png --notes="38,36;42" --room=garage
+build/release/KikSnareTests_artefacts/Release/KikSnareTests --demo=dossier            # images + son
 build/release/KikSnareTests_artefacts/Release/KikSnareTests --export-kit=dossier
 ```
 
@@ -47,7 +49,9 @@ des samples Splice.
 **Dépendances** : vérifier la licence, la noter dans `docs/DEPENDANCES.md` et figer
 la version avant toute intégration. Rien de payant, aucun service en ligne requis.
 
-**Visuels** : les assets définitifs viennent de l'utilisateur. Placeholders seulement.
+**Visuels** : les images viennent de l'utilisateur (`assets/studio`). Ne pas en inventer ni
+les retoucher ; lister les manques dans `docs/ROADMAP.md`. Après tout changement visuel,
+regarder une capture : les tests ne voient pas une baguette cachée.
 
 ## Méthode
 

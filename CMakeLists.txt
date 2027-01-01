@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.24)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Minimum macOS version")
 set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Target architectures")
 
-project(KikSnare VERSION 0.1.0 LANGUAGES C CXX)
+project(KikSnare VERSION 0.1.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,6 +33,18 @@ FetchContent_Declare(juce
     DOWNLOAD_EXTRACT_TIMESTAMP FALSE)
 FetchContent_MakeAvailable(juce)
 
+# --- Studio images -------------------------------------------------------------
+# One target per folder: the avatar and the kit both have a crash.png.
+function(ks_add_images target folder)
+    file(GLOB files CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/assets/studio/${folder})
+    juce_add_binary_data(${target} HEADER_NAME ${target}.h NAMESPACE ${target} SOURCES ${files})
+    set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endfunction()
+ks_add_images(StudioAvatarData avatar/*.png)
+ks_add_images(StudioKitData kit/*.png)
+ks_add_images(StudioRoomData rooms/*.png)
+ks_add_images(StudioSceneData scene.json)
+
 # --- Sources shared by the plugin and the tests -------------------------------
 # An INTERFACE library: each final target compiles the sources itself, as JUCE
 # modules require.
@@ -43,7 +55,11 @@ target_sources(ks_shared INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/engine/PlaceholderKit.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/plugin/PluginProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/PadComponent.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/PluginEditor.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/PluginEditor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/studio/SceneManifest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/studio/StudioAnimator.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/studio/StudioAssets.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/studio/StudioView.cpp)
 target_include_directories(ks_shared INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_definitions(ks_shared INTERFACE
     KS_VERSION_STRING="${PROJECT_VERSION}"
@@ -51,6 +67,7 @@ target_compile_definitions(ks_shared INTERFACE
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(ks_shared INTERFACE
+    StudioAvatarData StudioKitData StudioRoomData StudioSceneData
     juce::juce_audio_utils
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
@@ -98,7 +115,8 @@ if(KS_BUILD_TESTS)
         tests/TestMain.cpp
         tests/AllocationGuard.cpp
         tests/EngineTests.cpp
-        tests/PluginTests.cpp)
+        tests/PluginTests.cpp
+        tests/StudioTests.cpp)
     target_include_directories(KikSnareTests PRIVATE tests)
     target_compile_definitions(KikSnareTests PRIVATE
         JUCE_UNIT_TESTS=0

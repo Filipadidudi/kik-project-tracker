@@ -62,7 +62,24 @@ Dans Ableton, par l'utilisateur :
 
 ## Phase 5 — Interface pixel art
 
-- [ ] Intégration de tes assets par fichiers de description (manifests).
+Commencée en avance, le 1er janvier 2027, parce que les images étaient prêtes : la
+scène animée remplace l'interface de test. Elle ne touche pas au moteur audio.
+
+- [x] Scène décrite par un fichier (`assets/studio/scene.json`), quatre décors.
+- [x] Chaque note jouable anime le batteur ; un clic sur un instrument le joue.
+- [ ] Ableton : animation fluide et synchronisée à l'oreille.
+- [ ] Décor associé automatiquement au kit, avec verrouillage (après la phase 2).
+
+### Sprites à fournir
+
+Le batteur n'a pas de pose pour ces frappes ; une pose approchante est utilisée :
+- ride (placée à sa gauche, alors que la pose crash vise la droite) ;
+- tom basse et tom aigu (la pose tom s'arrête au-dessus de la caisse claire) ;
+- tambourin et woodblock, posés au sol ;
+- clap, shaker et FX, qui n'ont pas non plus d'objet visible.
+
+Format : PNG 444 × 444 à fond transparent, même cadrage que les huit poses actuelles.
+
 - [ ] Batteur animé par les vraies frappes et leur vélocité ; instruments cliquables.
 - [ ] Studios interchangeables sans interrompre le son ; pixels nets à toute taille.
 - [ ] Charge audio inchangée, interface ouverte ou fermée.
