@@ -22,14 +22,19 @@ namespace
     }
 
     /** A kit whose samples are all constant 1.0, to measure gains and lengths. */
-    std::shared_ptr<const Kit> makeConstantKit (int length)
+    std::shared_ptr<const SampleData> makeConstant (int length, float value = 1.0f)
     {
-        auto kit = std::make_shared<Kit>();
-        for (auto& sample : kit->samples)
-        {
-            sample.audio.setSize (1, length);
-            juce::FloatVectorOperations::fill (sample.audio.getWritePointer (0), 1.0f, length);
-        }
+        auto sample = std::make_shared<SampleData>();
+        sample->audio.setSize (1, length);
+        juce::FloatVectorOperations::fill (sample->audio.getWritePointer (0), value, length);
+        return sample;
+    }
+
+    Kit makeConstantKit (int length)
+    {
+        Kit kit;
+        for (auto& sample : kit.samples)
+            sample = makeConstant (length);
         return kit;
     }
 }
@@ -100,7 +105,7 @@ struct EngineTests final : juce::UnitTest
             const auto kit = createPlaceholderKit();
             for (std::size_t i = 0; i < numInstruments; ++i)
             {
-                const auto& audio = kit->samples[i].audio;
+                const auto& audio = kit.samples[i]->audio;
                 const auto length = audio.getNumSamples();
                 const juce::String id = getInfo (instrumentAt (i)).id;
                 expect (allFinite (audio), id);
@@ -172,6 +177,88 @@ struct EngineTests final : juce::UnitTest
             for (int i = 10; i < 999; ++i)
                 biggestStep = juce::jmax (biggestStep, std::abs (buffer.getSample (0, i + 1) - buffer.getSample (0, i)));
             expectLessThan (biggestStep, 0.01f);
+        }
+
+        beginTest ("Replacing a sound: the current hit finishes, the next one uses the new sound, the old one is freed");
+        {
+            DrumEngine engine (makeConstantKit (1000));
+            engine.prepare (48000.0);
+            juce::AudioBuffer<float> buffer (2, 1500);
+            buffer.clear();
+            engine.trigger (Instrument::snare, 1.0f);
+            engine.render (buffer, 0, 500);
+            engine.endBlock();
+
+            std::weak_ptr<const SampleData> old = engine.getSample (Instrument::snare);
+            engine.setSample (Instrument::snare, makeConstant (100, 0.5f));
+            engine.render (buffer, 500, 400);
+            engine.endBlock();
+            expectWithinAbsoluteError (buffer.getSample (0, 880), 1.0f, 1.0e-5f);
+            engine.collectGarbage();
+            expect (! old.expired(), "still sounding");
+
+            engine.render (buffer, 900, 300);
+            engine.endBlock();
+            engine.collectGarbage();
+            expect (old.expired(), "no longer used");
+            expectEquals (engine.getNumSamplesInMemory(), static_cast<int> (numInstruments));
+
+            engine.trigger (Instrument::snare, 1.0f);
+            engine.render (buffer, 1200, 300);
+            expectWithinAbsoluteError (buffer.getSample (0, 1250), 0.5f, 1.0e-5f);
+        }
+
+        beginTest ("Replacing sounds from another thread while playing");
+        {
+            DrumEngine engine (makeConstantKit (3000));
+            engine.prepare (48000.0);
+            std::atomic<bool> finished { false };
+            std::thread loader ([&]
+            {
+                for (int i = 0; i < 3000; ++i)
+                    engine.setSample (instrumentAt (static_cast<std::size_t> (i) % 3), makeConstant (500 + i % 2000, 0.01f));
+                finished = true;
+            });
+
+            juce::AudioBuffer<float> buffer (2, 64);
+            bool finite = true;
+            for (int i = 0; ! finished; ++i)
+            {
+                buffer.clear();
+                engine.trigger (instrumentAt (static_cast<std::size_t> (i) % 3), 0.5f);
+                engine.render (buffer, 0, 64);
+                engine.endBlock();
+                finite = finite && allFinite (buffer);
+            }
+            loader.join();
+            expect (finite);
+
+            engine.reset();
+            engine.endBlock();
+            engine.collectGarbage();
+            expectEquals (engine.getNumSamplesInMemory(), static_cast<int> (numInstruments));
+        }
+
+        beginTest ("Channel level and pitch; level changes do not click");
+        {
+            DrumEngine engine (makeConstantKit (4800));
+            engine.prepare (48000.0);
+            juce::AudioBuffer<float> buffer (2, 6000);
+            buffer.clear();
+            engine.setChannel (Instrument::tom, 0.5f, 0.25f, 12.0f);
+            engine.trigger (Instrument::tom, 1.0f);
+            engine.render (buffer, 0, 1000);
+            expectWithinAbsoluteError (buffer.getSample (0, 2), 0.5f, 1.0e-5f);
+            expectWithinAbsoluteError (buffer.getSample (1, 2), 0.25f, 1.0e-5f);
+
+            engine.setChannel (Instrument::tom, 0.0f, 0.0f, 12.0f);
+            engine.render (buffer, 1000, 5000);
+            float biggestStep = 0.0f;
+            for (int i = 10; i < 2300; ++i)
+                biggestStep = juce::jmax (biggestStep, std::abs (buffer.getSample (0, i + 1) - buffer.getSample (0, i)));
+            expectLessThan (biggestStep, 0.01f);
+            expectEquals (buffer.getSample (0, 1600), 0.0f);
+            expectEquals (engine.getNumActiveVoices(), 0, "an octave up lasts half the time");
         }
 
         beginTest ("Voice count stays bounded and settles under heavy load");

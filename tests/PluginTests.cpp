@@ -19,6 +19,21 @@ namespace
         }
     };
 
+    struct MovingPlayHead final : juce::AudioPlayHead
+    {
+        bool isPlaying = false;
+        double bpm = 120.0, ppq = 0.0;
+
+        juce::Optional<PositionInfo> getPosition() const override
+        {
+            PositionInfo info;
+            info.setBpm (bpm);
+            info.setPpqPosition (ppq);
+            info.setIsPlaying (isPlaying);
+            return info;
+        }
+    };
+
     /** A busy pattern: one hit every 83 ms (16ths at 180 BPM), on sample
         positions that never line up with a block. */
     juce::MidiBuffer makePattern (double sampleRate, int length)
@@ -85,6 +100,151 @@ struct PluginTests final : juce::UnitTest
             expectGreaterThan (buffer.getMagnitude (300, 10), 0.001f);
         }
 
+        beginTest ("The groove plays by itself, follows the DAW, and stops with it");
+        {
+            PluginProcessor processor;
+            processor.prepareToPlay (48000.0, 512);
+            juce::AudioBuffer<float> buffer (2, 512);
+            juce::MidiBuffer midi;
+            const auto run = [&] { float peak = 0.0f; for (int i = 0; i < 50; ++i) { processor.processBlock (buffer, midi); peak = juce::jmax (peak, buffer.getMagnitude (0, 512)); } return peak; };
+            expectEquals (run(), 0.0f);
+
+            processor.startSequencer();
+            expect (processor.isSequencerRunning());
+            expectGreaterThan (run(), 0.1f);
+            expect (processor.getStatus().currentStep.load() >= 0);
+            processor.stopSequencer();
+            expect (! processor.isSequencerRunning());
+            processor.reset();
+            expectEquals (run(), 0.0f);
+            expectEquals (processor.getStatus().currentStep.load(), -1);
+
+            MovingPlayHead playHead;
+            processor.setPlayHead (&playHead);
+            processor.startSequencer();
+            playHead.isPlaying = true;
+            run();
+            expect (processor.isSequencerRunning());
+            playHead.isPlaying = false;
+            run();
+            expect (! processor.isSequencerRunning(), "the DAW stopped");
+            processor.reset();
+            expectEquals (run(), 0.0f);
+            playHead.isPlaying = true;
+            run();
+            expect (processor.isSequencerRunning(), "the DAW started again");
+        }
+
+        beginTest ("The groove lands on the exact sample, whatever the buffer size");
+        {
+            const auto render = [] (int blockSize)
+            {
+                constexpr int length = 192000; // 4 s: two bars at 120 BPM.
+                PluginProcessor processor;
+                MovingPlayHead playHead;
+                playHead.isPlaying = true;
+                playHead.bpm = 120.0;
+                processor.setPlayHead (&playHead);
+                processor.prepareToPlay (48000.0, blockSize);
+                Pattern pattern;
+                for (int step = 0; step < 16; step += 2) pattern.at (Instrument::rim, step) = 127;
+                processor.setPattern (pattern);
+                processor.startSequencer();
+                juce::AudioBuffer<float> output (2, length);
+                juce::MidiBuffer midi;
+                for (int start = 0; start < length; start += blockSize)
+                {
+                    const auto size = juce::jmin (blockSize, length - start);
+                    juce::AudioBuffer<float> block (output.getArrayOfWritePointers(), 2, start, size);
+                    playHead.ppq = start / 24000.0;
+                    processor.processBlock (block, midi);
+                }
+                return output;
+            };
+
+            const auto reference = render (192000);
+            for (int hit = 1; hit < 16; ++hit)
+            {
+                expectLessThan (reference.getMagnitude (hit * 12000 - 200, 200), 1.0e-4f);
+                expectGreaterThan (reference.getMagnitude (hit * 12000, 20), 0.01f);
+            }
+            for (auto blockSize : { 32, 441, 1024 })
+            {
+                const auto other = render (blockSize);
+                float difference = 0.0f;
+                for (int i = 0; i < 192000; ++i) difference = juce::jmax (difference, std::abs (reference.getSample (0, i) - other.getSample (0, i)));
+                expectEquals (difference, 0.0f, juce::String (blockSize));
+            }
+        }
+
+        beginTest ("Volume, pan, mute and solo");
+        {
+            PluginProcessor processor;
+            processor.prepareToPlay (48000.0, 512);
+            using C = ParamIDs::Channel;
+            const auto set = [&] (Instrument i, C c, float value)
+            {
+                auto* parameter = processor.getParameters().getParameter (ParamIDs::forChannel (i, c));
+                parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
+            };
+            const auto play = [&] (int note)
+            {
+                processor.reset();
+                juce::AudioBuffer<float> buffer (2, 512);
+                juce::MidiBuffer midi;
+                midi.addEvent (juce::MidiMessage::noteOn (1, note, 1.0f), 0);
+                processor.processBlock (buffer, midi);
+                return std::pair { buffer.getMagnitude (0, 0, 512), buffer.getMagnitude (1, 0, 512) };
+            };
+
+            const auto full = play (36).first;
+            set (Instrument::kick, C::volume, -6.0f);
+            expectWithinAbsoluteError (play (36).first / full, 0.501f, 0.01f);
+            set (Instrument::kick, C::pan, 50.0f);
+            expectEquals (play (36).first, 0.0f);
+            expectGreaterThan (play (36).second, 0.1f);
+            set (Instrument::kick, C::mute, 1.0f);
+            expectEquals (play (36).second, 0.0f);
+            expectGreaterThan (play (38).first, 0.1f);
+            set (Instrument::clap, C::solo, 1.0f);
+            expectEquals (play (38).first, 0.0f);
+            expectGreaterThan (play (39).first, 0.1f);
+        }
+
+        beginTest ("Separate outputs: only for instruments that ask, and never silent when not connected");
+        {
+            PluginProcessor processor;
+            auto layout = processor.getBusesLayout();
+            expectEquals (layout.outputBuses.size(), 14);
+            auto* direct = processor.getParameters().getParameter (ParamIDs::forChannel (Instrument::snare, ParamIDs::Channel::direct));
+            direct->setValueNotifyingHost (1.0f);
+
+            const auto play = [&]
+            {
+                processor.prepareToPlay (48000.0, 512);
+                juce::AudioBuffer<float> buffer (processor.getTotalNumOutputChannels(), 512);
+                juce::MidiBuffer midi;
+                midi.addEvent (juce::MidiMessage::noteOn (1, 38, 1.0f), 0);
+                processor.processBlock (buffer, midi);
+                return buffer;
+            };
+
+            auto output = play();
+            expectEquals (output.getNumChannels(), 2);
+            expectGreaterThan (output.getMagnitude (0, 0, 512), 0.1f);
+
+            for (auto& bus : layout.outputBuses) bus = juce::AudioChannelSet::stereo();
+            expect (processor.setBusesLayout (layout));
+            output = play();
+            expectEquals (output.getNumChannels(), 28);
+            expectEquals (output.getMagnitude (0, 0, 512), 0.0f);
+            expectGreaterThan (output.getMagnitude (4, 0, 512), 0.1f); // Main 0-1, kick 2-3, snare 4-5.
+            direct->setValueNotifyingHost (0.0f);
+            output = play();
+            expectGreaterThan (output.getMagnitude (0, 0, 512), 0.1f);
+            expectEquals (output.getMagnitude (4, 0, 512), 0.0f);
+        }
+
         beginTest ("Output is identical whatever the buffer size, at every sample rate");
         for (auto rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
         {
@@ -111,6 +271,7 @@ struct PluginTests final : juce::UnitTest
             TestPlayHead playHead;
             processor.setPlayHead (&playHead);
             processor.prepareToPlay (48000.0, 256);
+            processor.startSequencer();
             juce::AudioBuffer<float> buffer (2, 256);
             const auto pattern = makePattern (48000.0, 256 * 400);
             std::array<juce::uint8, 400> sysex {};
@@ -122,6 +283,8 @@ struct PluginTests final : juce::UnitTest
                 midi.addEvents (pattern, block * 256, 256, -block * 256);
                 midi.addEvent (juce::MidiMessage::createSysExMessage (sysex.data(), static_cast<int> (sysex.size())), 10);
                 processor.auditionNote (58, 0.5f);
+                if (block % 3 == 0) // Replaced sounds must be freed elsewhere.
+                    processor.getSamples().restoreBuiltIn (instrumentAt (static_cast<std::size_t> (block) % numInstruments));
 
                 const AllocationGuard guard;
                 processor.processBlock (buffer, midi);
@@ -179,12 +342,37 @@ struct PluginTests final : juce::UnitTest
             expectWithinAbsoluteError (saved, -7.5f, 0.06f);
             source.setEditorSize (1200, 800);
             source.setStudioRoom ("garage");
+            auto pattern = Pattern::getPresets()[1];
+            pattern.at (Instrument::fx, 31) = 77;
+            source.setPattern (pattern);
+            source.startSequencer();
+            auto* pitch = source.getParameters().getParameter (ParamIDs::forChannel (Instrument::openHat, ParamIDs::Channel::pitch));
+            pitch->setValueNotifyingHost (pitch->convertTo0to1 (-5.0f));
             juce::MemoryBlock state;
             source.getStateInformation (state);
             restored.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
             expectWithinAbsoluteError (readParameter (restored), saved, 1.0e-4f);
             expect (restored.getEditorSize() == juce::Point<int> (1200, 800));
             expectEquals (restored.getStudioRoom(), juce::String ("garage"));
+            expect (restored.getPattern() == pattern);
+            expect (! restored.isSequencerRunning(), "opening a project must not make noise");
+            expectWithinAbsoluteError (restored.getParameters().getRawParameterValue ("open_hat_pitch")->load(), -5.0f, 0.06f);
+        }
+
+        beginTest ("A project saved by version 0.2.0 opens with default channels");
+        {
+            PluginProcessor processor;
+            auto* volume = processor.getParameters().getParameter ("kick_volume");
+            volume->setValueNotifyingHost (0.1f);
+            const auto xml = juce::parseXML (R"(<KIKSNARE schemaVersion="1"><PARAMETERS><PARAM id="master_gain" value="-4.0"/></PARAMETERS>
+                                                <EDITOR width="960" height="627" room="vintage"/></KIKSNARE>)");
+            juce::MemoryBlock state;
+            juce::AudioProcessor::copyXmlToBinary (*xml, state);
+            processor.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+            expectWithinAbsoluteError (readParameter (processor), -4.0f, 0.06f);
+            expectWithinAbsoluteError (processor.getParameters().getRawParameterValue ("kick_volume")->load(), 0.0f, 0.06f);
+            expectEquals (processor.getStudioRoom(), juce::String ("vintage"));
+            expect (processor.getPattern() == Pattern::getPresets().front());
         }
 
         beginTest ("Damaged state is ignored and keeps the current settings");

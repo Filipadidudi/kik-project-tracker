@@ -25,6 +25,26 @@ void PixelButton::setSwitchedOff (bool off)
     repaint();
 }
 
+void PixelButton::mouseDown (const juce::MouseEvent& e)
+{
+    isDragged = false;
+    juce::Button::mouseDown (e);
+}
+
+void PixelButton::mouseDrag (const juce::MouseEvent& e)
+{
+    if (onDrag == nullptr)
+    {
+        juce::Button::mouseDrag (e);
+    }
+    else if (! isDragged && e.getDistanceFromDragStart() > 5)
+    {
+        isDragged = true;
+        setState (juce::Button::buttonNormal); // The system swallows the end of the drag.
+        onDrag();
+    }
+}
+
 void PixelButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
 {
     auto area = getLocalBounds();
@@ -42,7 +62,10 @@ void PixelButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDow
     }
     else
     {
-        switch (style)
+        const auto staysDown = getToggleState();
+        isDown = isDown || staysDown;
+
+        switch (staysDown ? Style::orange : style)
         {
             case Style::cream:  face = theme::cream;  light = juce::Colours::white; shade = theme::creamShade;  ink = theme::outline; break;
             case Style::green:  face = theme::green;  light = theme::greenLight;    shade = theme::background;  ink = theme::cream;   break;
@@ -83,29 +106,58 @@ void PixelButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDow
     pixel::drawText (g, label, { x + iconSize.x + gap, centre.getY() + (centre.getHeight() - pixel::getTextHeight (textSize)) / 2 }, textSize, ink);
 }
 
-PixelSlider::PixelSlider() : juce::Slider (juce::Slider::LinearHorizontal, juce::Slider::NoTextBox)
+PixelSlider::PixelSlider (bool isVertical, bool isOnCard)
+    : juce::Slider (isVertical ? juce::Slider::LinearVertical : juce::Slider::LinearHorizontal, juce::Slider::NoTextBox), onCard (isOnCard)
 {
     setLookAndFeel (&metrics);
     setWantsKeyboardFocus (false);
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    setScrollWheelEnabled (false); // Scrolling over a fader must not change the mix.
 }
 
 void PixelSlider::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds();
-    const auto track = area.withSizeKeepingCentre (area.getWidth(), 9);
-    const auto inside = track.reduced (1, 2);
     const auto proportion = valueToProportionOfLength (getValue());
-    const auto handleX = area.getX() + juce::roundToInt (proportion * (area.getWidth() - handleWidth));
+    const auto thickness = onCard ? 6 : 9;
+    const auto filled = onCard ? theme::green : theme::orangeLight;
+    const auto empty = onCard ? theme::creamShade : theme::green;
+    juce::Rectangle<int> track, handle, filledPart;
 
-    g.setColour (theme::outline);
+    if (isVertical())
+    {
+        track = area.withSizeKeepingCentre (thickness, area.getHeight());
+        handle = area.withSizeKeepingCentre (17, handleWidth).withY (juce::roundToInt ((1.0 - proportion) * (area.getHeight() - handleWidth)));
+        filledPart = track.withTop (handle.getCentreY());
+    }
+    else
+    {
+        track = area.withSizeKeepingCentre (area.getWidth(), thickness);
+        handle = area.withSizeKeepingCentre (handleWidth, onCard ? 13 : 17).withX (juce::roundToInt (proportion * (area.getWidth() - handleWidth)));
+        filledPart = track.withRight (handle.getCentreX());
+    }
+
+    if (! onCard)
+    {
+        g.setColour (theme::outline);
+        g.fillRect (track);
+        track = track.reduced (isVertical() ? 2 : 1, isVertical() ? 1 : 2);
+    }
+
+    g.setColour (empty);
     g.fillRect (track);
-    g.setColour (theme::green);
-    g.fillRect (inside);
-    g.setColour (theme::orangeLight);
-    g.fillRect (inside.withRight (juce::jmax (inside.getX(), handleX)));
-    g.setColour (theme::cream);
-    g.fillRect (handleX, area.getCentreY() - 8, handleWidth, 17);
+    g.setColour (filled);
+    g.fillRect (filledPart.getIntersection (track));
+
+    if (onCard)
+    {
+        g.setColour (theme::outline);
+        g.fillRect (handle);
+        handle = handle.reduced (1);
+    }
+
+    g.setColour (onCard ? theme::orange : theme::cream);
+    g.fillRect (handle);
 }
 
 } // namespace ks

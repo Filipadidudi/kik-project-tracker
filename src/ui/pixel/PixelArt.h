@@ -6,7 +6,7 @@
 namespace ks::pixel
 {
 
-enum class Icon { play, left, right, dice, groove, search, mixer, midi, gear, speaker, close, swap, lock, plus };
+enum class Icon { play, stop, left, right, dice, groove, search, mixer, midi, gear, speaker, close, swap, lock, plus };
 
 /** Width of a text in the 5 x 7 font, at 1, 2 or 3 logical pixels per dot.
     Everything is shown in capitals; French accents are supported. */

@@ -1,5 +1,23 @@
 # Historique des versions
 
+## 0.3.0 — Phase 1, en attente de validation dans Ableton
+
+- **Play** joue le groove : calé sur Live quand Live tourne, seul quand Live est arrêté.
+- **Groove** : grille de 16 pas pour les 13 instruments, 1 à 4 mesures, cinq grooves de
+  départ, trois forces de frappe (clic droit), Vider et Annuler.
+- **Mix** : volume, mute et solo de chaque instrument.
+- **MIDI** : glisser le bouton sur une piste MIDI pour y déposer le groove. Play se coupe
+  alors, pour ne pas entendre le groove deux fois.
+- **Tes sons** : glisser un fichier sur un instrument, sur sa fiche ou sur une ligne de
+  la page Groove. Précédent, suivant et Swap parcourent le dossier du son choisi.
+- Fiche : Volume et Pitch ; dans More, choix du fichier, son d'origine, panoramique,
+  mute, solo et sortie séparée. Un bouton passe de snare à rim et de hat fermé à ouvert.
+- Un son introuvable est signalé à l'ouverture du projet. En remettre un suffit à
+  retrouver ceux du même dossier.
+- Encore éteints : New Kit, Similar et Lock (phase 2), Tone et Room (phase 3), Match
+  (phase 4).
+- Les projets enregistrés avec la version 0.2.0 s'ouvrent toujours.
+
 ## 0.2.0 — Direction pixel game
 
 - Nouvelle interface d'après les maquettes de KIK : une scène, une barre du haut et six

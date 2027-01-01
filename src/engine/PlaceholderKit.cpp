@@ -79,9 +79,11 @@ namespace
     using Generator = std::function<double (double)>;
     using ChannelFactory = std::function<Generator (int channel)>;
 
-    SampleData synthesise (double seconds, int numChannels, float peakDb, const ChannelFactory& factory)
+    std::shared_ptr<const SampleData> synthesise (double seconds, int numChannels, float peakDb, const ChannelFactory& factory)
     {
-        SampleData result;
+        auto sample = std::make_shared<SampleData>();
+        auto& result = *sample;
+        result.name = "Provisoire";
         result.sampleRate = rate;
         const auto length = static_cast<int> (seconds * rate);
         result.audio.setSize (numChannels, length);
@@ -97,16 +99,16 @@ namespace
         const auto fade = juce::jmin (length, static_cast<int> (0.02 * rate));
         result.audio.applyGainRamp (length - fade, fade, 1.0f, 0.0f);
         result.audio.applyGain (juce::Decibels::decibelsToGain (peakDb) / result.audio.getMagnitude (0, length));
-        return result;
+        return sample;
     }
 }
 
-std::shared_ptr<const Kit> createPlaceholderKit()
+Kit createPlaceholderKit()
 {
-    auto kit = std::make_shared<Kit>();
+    Kit kit;
     using I = Instrument;
 
-    (*kit)[I::kick] = synthesise (0.55, 1, -6.0f, [] (int)
+    kit[I::kick] = synthesise (0.55, 1, -6.0f, [] (int)
     {
         return [click = Noise (1, 1500.0, 9000.0)] (double t) mutable
         {
@@ -115,7 +117,7 @@ std::shared_ptr<const Kit> createPlaceholderKit()
         };
     });
 
-    (*kit)[I::snare] = synthesise (0.35, 2, -7.0f, [] (int channel)
+    kit[I::snare] = synthesise (0.35, 2, -7.0f, [] (int channel)
     {
         return [wires = Noise (10 + channel, 1400.0, 11000.0)] (double t) mutable
         {
@@ -125,7 +127,7 @@ std::shared_ptr<const Kit> createPlaceholderKit()
         };
     });
 
-    (*kit)[I::clap] = synthesise (0.35, 2, -9.0f, [] (int channel)
+    kit[I::clap] = synthesise (0.35, 2, -9.0f, [] (int channel)
     {
         return [noise = Noise (20 + channel, 900.0, 5500.0)] (double t) mutable
         {
@@ -137,7 +139,7 @@ std::shared_ptr<const Kit> createPlaceholderKit()
         };
     });
 
-    (*kit)[I::closedHat] = synthesise (0.12, 1, -15.0f, [] (int)
+    kit[I::closedHat] = synthesise (0.12, 1, -15.0f, [] (int)
     {
         return [ring = Metal (540.0, 7500.0), air = Noise (30, 8000.0, 16000.0)] (double t) mutable
         {
@@ -145,7 +147,7 @@ std::shared_ptr<const Kit> createPlaceholderKit()
         };
     });
 
-    (*kit)[I::openHat] = synthesise (0.75, 1, -15.0f, [] (int)
+    kit[I::openHat] = synthesise (0.75, 1, -15.0f, [] (int)
     {
         return [ring = Metal (540.0, 7500.0), air = Noise (31, 8000.0, 16000.0)] (double t) mutable
         {
@@ -153,7 +155,7 @@ std::shared_ptr<const Kit> createPlaceholderKit()
         };
     });
 
-    (*kit)[I::rim] = synthesise (0.12, 1, -11.0f, [] (int)
+    kit[I::rim] = synthesise (0.12, 1, -11.0f, [] (int)
     {
         return [click = Noise (40, 2500.0, 12000.0)] (double t) mutable
         {
@@ -163,7 +165,7 @@ std::shared_ptr<const Kit> createPlaceholderKit()
         };
     });
 
-    (*kit)[I::tom] = synthesise (0.6, 1, -8.0f, [] (int)
+    kit[I::tom] = synthesise (0.6, 1, -8.0f, [] (int)
     {
         return [skin = Noise (50, 400.0, 3500.0)] (double t) mutable
         {
@@ -172,7 +174,7 @@ std::shared_ptr<const Kit> createPlaceholderKit()
         };
     });
 
-    (*kit)[I::crash] = synthesise (2.4, 2, -12.0f, [] (int channel)
+    kit[I::crash] = synthesise (2.4, 2, -12.0f, [] (int channel)
     {
         return [ring = Metal (channel == 0 ? 410.0 : 417.0, 3500.0), air = Noise (60 + channel, 3500.0, 15000.0)] (double t) mutable
         {
@@ -180,7 +182,7 @@ std::shared_ptr<const Kit> createPlaceholderKit()
         };
     });
 
-    (*kit)[I::ride] = synthesise (1.6, 2, -15.0f, [] (int channel)
+    kit[I::ride] = synthesise (1.6, 2, -15.0f, [] (int channel)
     {
         return [ring = Metal (channel == 0 ? 620.0 : 626.0, 5000.0), air = Noise (70 + channel, 7000.0, 15000.0)] (double t) mutable
         {
@@ -189,7 +191,7 @@ std::shared_ptr<const Kit> createPlaceholderKit()
         };
     });
 
-    (*kit)[I::shaker] = synthesise (0.16, 1, -17.0f, [] (int)
+    kit[I::shaker] = synthesise (0.16, 1, -17.0f, [] (int)
     {
         return [beads = Noise (80, 5000.0, 12000.0)] (double t) mutable
         {
@@ -197,7 +199,7 @@ std::shared_ptr<const Kit> createPlaceholderKit()
         };
     });
 
-    (*kit)[I::tambourine] = synthesise (0.35, 1, -15.0f, [] (int)
+    kit[I::tambourine] = synthesise (0.35, 1, -15.0f, [] (int)
     {
         return [jingles = Metal (1150.0, 7000.0), air = Noise (90, 7000.0, 15000.0)] (double t) mutable
         {
@@ -206,7 +208,7 @@ std::shared_ptr<const Kit> createPlaceholderKit()
         };
     });
 
-    (*kit)[I::percussion] = synthesise (0.3, 1, -10.0f, [] (int)
+    kit[I::percussion] = synthesise (0.3, 1, -10.0f, [] (int)
     {
         return [slap = Noise (100, 1200.0, 6000.0)] (double t) mutable
         {
@@ -215,7 +217,7 @@ std::shared_ptr<const Kit> createPlaceholderKit()
         };
     });
 
-    (*kit)[I::fx] = synthesise (0.9, 2, -13.0f, [] (int channel)
+    kit[I::fx] = synthesise (0.9, 2, -13.0f, [] (int channel)
     {
         return [channel] (double t)
         {
@@ -223,9 +225,6 @@ std::shared_ptr<const Kit> createPlaceholderKit()
             return std::tanh (1.5 * std::sin (glidePhase (t, 1900.0, 90.0, 0.16)) * wobble) * decay (t, 0.25);
         };
     });
-
-    for (auto& sample : kit->samples)
-        sample.name = "Provisoire";
 
     return kit;
 }

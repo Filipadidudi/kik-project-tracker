@@ -67,12 +67,13 @@ void SettingsPanel::paint (juce::Graphics& g)
     const auto column = 284;
     pixel::drawText (g, "Tempo du DAW", { column, 44 }, 1, theme::green);
     pixel::drawText (g, tempo, { column, 58 }, 2, theme::outline);
-    pixel::drawText (g, "Sons", { column, 88 }, 1, theme::green);
-    pixel::drawText (g, "Provisoires", { column, 101 }, 1, theme::outline);
-    pixel::drawText (g, juce::String::fromUTF8 ("Biblioth\xc3\xa8que"), { column, 124 }, 1, theme::green);
-    pixel::drawText (g, "Phase 2", { column, 137 }, 1, theme::outline);
-    pixel::drawText (g, "Version", { column, 160 }, 1, theme::green);
-    pixel::drawText (g, KS_VERSION_STRING, { column, 173 }, 1, theme::outline);
+    pixel::drawText (g, "Tes sons", { column, 88 }, 1, theme::green);
+    pixel::drawText (g, "Glisse un fichier", { column, 101 }, 1, theme::outline);
+    pixel::drawText (g, "sur un instrument", { column, 112 }, 1, theme::outline);
+    pixel::drawText (g, juce::String::fromUTF8 ("Biblioth\xc3\xa8que"), { column, 132 }, 1, theme::green);
+    pixel::drawText (g, "Phase 2", { column, 145 }, 1, theme::outline);
+    pixel::drawText (g, "Version", { column, 166 }, 1, theme::green);
+    pixel::drawText (g, KS_VERSION_STRING, { column, 179 }, 1, theme::outline);
 }
 
 void SettingsPanel::resized()

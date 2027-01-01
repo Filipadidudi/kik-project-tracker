@@ -1,7 +1,7 @@
 # KIK SNARE
 
 Instrument de batterie pour Ableton Live (VST3 et Audio Unit, Mac Apple Silicon).
-Projet personnel en développement : version 0.2.0, phase 0 sur 6.
+Projet personnel en développement : version 0.3.0, phase 1 sur 6.
 
 ## Installer sur Mac
 

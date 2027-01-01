@@ -28,6 +28,8 @@ public:
 
     /** Keeps the name of an instrument visible; -1 for none. */
     void setSelectedNote (int note);
+    /** Shows a name as if the mouse were over it: used while a file is dragged. */
+    void setHoveredNote (int note);
 
     void hit (int note, float velocity, double nowMs) { animator.hit (note, velocity, nowMs); }
 

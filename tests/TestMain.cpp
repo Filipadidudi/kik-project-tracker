@@ -21,8 +21,8 @@ namespace
     }
 
     /** The whole editor, just after the given notes were played. */
-    int saveScreenshot (const juce::File& file, const juce::String& notes, const juce::String& room, int cardNote, bool showSettings,
-                        const juce::String& size)
+    int saveScreenshot (const juce::File& file, const juce::String& notes, const juce::String& room, int cardNote, const juce::String& page,
+                        const juce::String& size, bool isPlaying)
     {
         ks::PluginProcessor processor;
         processor.setStudioRoom (room);
@@ -34,7 +34,20 @@ namespace
         auto& pluginEditor = dynamic_cast<ks::PluginEditor&> (*editor);
         pluginEditor.setPixelDensity (2);
         pluginEditor.showCard (cardNote);
-        if (showSettings) pluginEditor.showSettings (true);
+        if (page == "settings") pluginEditor.showSettings (true);
+        if (page == "groove")   pluginEditor.showGroove (true);
+        if (page == "mix")      pluginEditor.showMix (true);
+        if (page == "more")
+            for (auto* child : pluginEditor.getCard().getChildren())
+                if (auto* button = dynamic_cast<juce::Button*> (child); button != nullptr && button->getButtonText() == "More")
+                    button->onClick();
+
+        if (isPlaying)
+        {
+            processor.startSequencer();
+            for (int i = 0; i < 125; ++i) { buffer.clear(); juce::MidiBuffer none; processor.processBlock (buffer, none); }
+        }
+
         double now = 1000.0;
         pluginEditor.updateFrame (now);
 
@@ -142,7 +155,7 @@ namespace
         for (std::size_t i = 0; i < ks::numInstruments; ++i)
         {
             const auto instrument = ks::instrumentAt (i);
-            const auto& sample = (*kit)[instrument];
+            const auto& sample = *kit[instrument];
 
             if (! saveWav (sample.audio, sample.sampleRate, folder.getChildFile (juce::String (ks::getInfo (instrument).id) + ".wav")))
                 return 1;
@@ -160,7 +173,7 @@ int main (int argc, char** argv)
     if (args.containsOption ("--screenshot"))
         return saveScreenshot (args.getFileForOption ("--screenshot"), args.getValueForOption ("--notes"), args.getValueForOption ("--room"),
                                args.containsOption ("--card") ? args.getValueForOption ("--card").getIntValue() : -1,
-                               args.containsOption ("--settings"), args.getValueForOption ("--size"));
+                               args.getValueForOption ("--page"), args.getValueForOption ("--size"), args.containsOption ("--play"));
 
     if (args.containsOption ("--demo"))
         return saveDemo (args.getFileForOption ("--demo"));

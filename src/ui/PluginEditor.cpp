@@ -1,5 +1,7 @@
 #include "ui/PluginEditor.h"
 
+#include "export/MidiExport.h"
+#include "library/SampleFile.h"
 #include "ui/Theme.h"
 
 #include <cmath>
@@ -19,7 +21,9 @@ namespace
 PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (p),
       pluginProcessor (p),
-      card (p.getKit()),
+      card (p),
+      groovePanel (p),
+      mixPanel (p),
       masterAttachment (p.getParameters(), ParamIDs::masterGain, masterSlider),
       vblank (this, [this] (double now) { updateFrame (now); })
 {
@@ -30,7 +34,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                                                                  &playButton, &newKit, &groove, &match, &mix, &midi })
         stage.addAndMakeVisible (child);
 
-    for (auto* child : std::initializer_list<juce::Component*> { &card, &settings, &toast })
+    for (auto* child : std::initializer_list<juce::Component*> { &card, &settings, &groovePanel, &mixPanel, &toast })
         stage.addChildComponent (child);
 
     toast.setInterceptsMouseClicks (false, false);
@@ -57,12 +61,24 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         button.onClick = [this, text = name + " : " + arrival] { showMessage (text); };
     };
 
-    switchOff (playButton, "Lecture", "phase 1");
     switchOff (newKit, "New Kit", "phase 2");
-    switchOff (groove, "Groove", "phase 3");
     switchOff (match, "Match", "phase 4");
-    switchOff (mix, "Mix", "phase 3");
-    switchOff (midi, "Export MIDI", "phase 3");
+
+    playButton.setTitle ("Lecture");
+    playButton.onClick = [this]
+    {
+        if (pluginProcessor.isSequencerRunning())
+            pluginProcessor.stopSequencer();
+        else
+            pluginProcessor.startSequencer();
+
+        pluginProcessor.markProjectChanged();
+    };
+    groove.onClick = [this] { showGroove (! groovePanel.isVisible()); };
+    mix.onClick = [this] { showMix (! mixPanel.isVisible()); };
+    midi.setTitle ("Glisser le groove en MIDI");
+    midi.onClick = [this] { showMessage ("Glisse ce bouton sur une piste MIDI de Live"); };
+    midi.onDrag = [this] { dragMidi(); };
 
     studio.onHit = [this] (int note)
     {
@@ -73,9 +89,16 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     card.onClose = [this] { showCard (-1); };
     card.onAudition = [this] (int note) { play (note); };
-    card.onUnavailable = [this] (const juce::String& text) { showMessage (text); };
+    card.onMessage = [this] (const juce::String& text) { showMessage (text); };
+    card.onChooseFile = [this] (Instrument instrument) { chooseFile (instrument); };
     settings.onClose = [this] { showSettings (false); };
     settings.onAudition = [this] (int note) { play (note); };
+    groovePanel.onClose = [this] { showGroove (false); };
+    groovePanel.onAudition = [this] (int note) { play (note); };
+    groovePanel.onMessage = [this] (const juce::String& text) { showMessage (text); };
+    mixPanel.onClose = [this] { showMix (false); };
+    mixPanel.onAudition = [this] (int note) { play (note); };
+    mixPanel.onMessage = [this] (const juce::String& text) { showMessage (text); };
 
     studio.setRoom (pluginProcessor.getStudioRoom());
     stage.roomName = studio.getRoom().name;
@@ -103,26 +126,134 @@ void PluginEditor::play (int note)
     pluginProcessor.auditionNote (note, clickVelocity);
 }
 
+void PluginEditor::showPage (juce::Component& page, bool shouldShow)
+{
+    // One thing at a time over the studio.
+    for (auto* other : std::initializer_list<juce::Component*> { &card, &settings, &groovePanel, &mixPanel })
+        other->setVisible (shouldShow && other == &page);
+
+    studio.setSelectedNote (card.isVisible() ? card.getNote() : -1);
+    groove.setToggleState (groovePanel.isVisible(), juce::dontSendNotification);
+    mix.setToggleState (mixPanel.isVisible(), juce::dontSendNotification);
+}
+
 void PluginEditor::showCard (int note)
 {
     if (note >= 0)
-    {
-        showSettings (false);
         card.showNote (note);
+
+    showPage (card, note >= 0);
+}
+
+void PluginEditor::showSettings (bool shouldShow) { showPage (settings, shouldShow); }
+void PluginEditor::showGroove (bool shouldShow)   { showPage (groovePanel, shouldShow); }
+void PluginEditor::showMix (bool shouldShow)      { showPage (mixPanel, shouldShow); }
+
+//==============================================================================
+void PluginEditor::chooseFile (Instrument instrument)
+{
+    const auto current = pluginProcessor.getSamples().get (instrument)->file.getParentDirectory();
+    const auto start = current.isDirectory() && current != juce::File() ? current : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
+
+    fileChooser = std::make_unique<juce::FileChooser> ("Choisir un son", start, SampleFile::getWildcard());
+    fileChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [this, instrument] (const juce::FileChooser& chooser)
+    {
+        if (const auto file = chooser.getResult(); file != juce::File())
+        {
+            pluginProcessor.getSamples().load (instrument, file);
+            pluginProcessor.markProjectChanged();
+        }
+    });
+}
+
+void PluginEditor::dragMidi()
+{
+    const auto pattern = pluginProcessor.getPattern();
+
+    if (pattern.isEmpty())
+    {
+        showMessage ("Le groove est vide");
+        return;
     }
 
-    card.setVisible (note >= 0);
-    studio.setSelectedNote (note);
+    const auto file = writeTemporaryMidiFile (pattern);
+
+    if (file == juce::File())
+    {
+        showMessage (utf8 ("Impossible de pr\xc3\xa9parer le fichier MIDI"));
+        return;
+    }
+
+    juce::DragAndDropContainer::performExternalDragDropOfFiles ({ file.getFullPathName() }, false, &midi,
+                                                                [safeThis = juce::Component::SafePointer<PluginEditor> (this)]
+    {
+        if (safeThis == nullptr)
+            return;
+
+        // Otherwise the clip and the groove would both play.
+        safeThis->pluginProcessor.stopSequencer();
+        safeThis->showMessage (utf8 ("MIDI gliss\xc3\xa9 : Play est coup\xc3\xa9 pour ne pas doubler"));
+    });
 }
 
-void PluginEditor::showSettings (bool shouldShow)
+int PluginEditor::findDropNote (juce::Point<int> position) const
 {
-    if (shouldShow)
-        showCard (-1);
+    const auto isOver = [&] (const juce::Component& component)
+    {
+        return component.isVisible() && component.getLocalBounds().contains (component.getLocalPoint (this, position));
+    };
 
-    settings.setVisible (shouldShow);
+    if (isOver (card))
+        return card.getNote();
+
+    if (isOver (groovePanel))
+    {
+        const auto row = groovePanel.getInstrumentAt (groovePanel.getLocalPoint (this, position));
+        return row ? getInfo (*row).mainNote : -1;
+    }
+
+    if (isOver (settings) || isOver (mixPanel))
+        return -1;
+
+    return isOver (studio) ? studio.getNoteAt (studio.getLocalPoint (this, position)) : -1;
 }
 
+bool PluginEditor::isInterestedInFileDrag (const juce::StringArray& files)
+{
+    return std::any_of (files.begin(), files.end(), [] (const auto& path) { return SampleFile::isSupported (juce::File (path)); });
+}
+
+void PluginEditor::fileDragMove (const juce::StringArray&, int x, int y)
+{
+    const auto note = findDropNote ({ x, y });
+    studio.setHoveredNote (note);
+    const auto target = targetForNote (note);
+    showMessage (target ? juce::String ("Remplacer : ") + getInfo (target->instrument).label : utf8 ("D\xc3\xa9pose le son sur un instrument"));
+}
+
+void PluginEditor::fileDragExit (const juce::StringArray&)
+{
+    studio.setHoveredNote (-1);
+}
+
+void PluginEditor::filesDropped (const juce::StringArray& files, int x, int y)
+{
+    studio.setHoveredNote (-1);
+    const auto target = targetForNote (findDropNote ({ x, y }));
+    const auto file = std::find_if (files.begin(), files.end(), [] (const auto& path) { return SampleFile::isSupported (juce::File (path)); });
+
+    if (! target || file == files.end())
+        return;
+
+    pluginProcessor.getSamples().load (target->instrument, juce::File (*file));
+    pluginProcessor.markProjectChanged();
+
+    if (! groovePanel.isVisible())
+        showCard (getInfo (target->instrument).mainNote);
+}
+
+//==============================================================================
 void PluginEditor::changeRoom (int step)
 {
     const auto& rooms = studio.getScene().rooms;
@@ -182,8 +313,20 @@ void PluginEditor::updateFrame (double nowSeconds)
 
     studio.updateFrame (nowSeconds * 1000.0);
 
-    if (settings.isVisible())
-        settings.update (pluginProcessor.getStatus());
+    if (settings.isVisible())     settings.update (pluginProcessor.getStatus());
+    if (groovePanel.isVisible())  groovePanel.update();
+    if (card.isVisible())         card.update();
+
+    if (const auto isRunning = pluginProcessor.isSequencerRunning(); isRunning != playButton.getToggleState())
+    {
+        playButton.setToggleState (isRunning, juce::dontSendNotification);
+        playButton.setIcon (isRunning ? pixel::Icon::stop : pixel::Icon::play);
+    }
+
+    if (juce::String text; pluginProcessor.getSamples().popMessage (text))
+        showMessage (text);
+
+    pluginProcessor.collectGarbage();
 
     if (toast.isVisible() && nowSeconds >= toastEnd)
         toast.setVisible (false);
@@ -224,6 +367,8 @@ void PluginEditor::resized()
     card.setBounds (studioArea.getRight() - 8 - InstrumentCard::width, studioArea.getY() + (studioArea.getHeight() - InstrumentCard::height) / 2,
                     InstrumentCard::width, InstrumentCard::height);
     settings.setBounds (studioArea.withSizeKeepingCentre (SettingsPanel::width, SettingsPanel::height));
+    groovePanel.setBounds (studioArea.withSizeKeepingCentre (GroovePanel::width, GroovePanel::height));
+    mixPanel.setBounds (studioArea.withSizeKeepingCentre (MixPanel::width, MixPanel::height));
 
     const auto placeButton = [&] (PixelButton& button, int left, int right)
     {

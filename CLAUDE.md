@@ -14,7 +14,7 @@ sans jargon, avec des instructions de test pour Ableton Live sur Mac.
 cmake --preset release && cmake --build --preset release
 build/release/KikSnareTests_artefacts/Release/KikSnareTests      # Linux : préfixer par xvfb-run -a
 build/release/KikSnareTests_artefacts/Release/KikSnareTests --screenshot=ui.png
-build/release/KikSnareTests_artefacts/Release/KikSnareTests --screenshot=ui.png --notes="38,36;42" --room=garage   # aussi --card=38, --settings, --size=1200x700
+build/release/KikSnareTests_artefacts/Release/KikSnareTests --screenshot=ui.png --notes="38,36;42" --room=garage   # aussi --card=38, --page=groove|mix|settings|more, --play, --size=1200x700
 build/release/KikSnareTests_artefacts/Release/KikSnareTests --demo=dossier            # images + son
 build/release/KikSnareTests_artefacts/Release/KikSnareTests --export-kit=dossier
 ```

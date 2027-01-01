@@ -9,6 +9,7 @@ namespace ks
 namespace
 {
     constexpr double fadeOutSeconds = 0.005;
+    constexpr double gainRampSeconds = 0.01;
 
     /** Velocity 1.0 is unity gain; 0.5 is about -9 dB. */
     float gainForVelocity (float velocity) noexcept
@@ -32,10 +33,10 @@ namespace
     }
 }
 
-DrumEngine::DrumEngine (std::shared_ptr<const Kit> kitToUse)
-    : kit (std::move (kitToUse))
+DrumEngine::DrumEngine (const Kit& kit)
 {
-    jassert (kit != nullptr);
+    for (std::size_t i = 0; i < numInstruments; ++i)
+        setSample (instrumentAt (i), kit.samples[i]);
 }
 
 void DrumEngine::prepare (double sampleRate)
@@ -43,17 +44,95 @@ void DrumEngine::prepare (double sampleRate)
     hostSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
     fadeOutStep = static_cast<float> (1.0 / (fadeOutSeconds * hostSampleRate));
     reset();
+
+    for (auto& channel : channels)
+    {
+        channel.left.reset (hostSampleRate, gainRampSeconds);
+        channel.right.reset (hostSampleRate, gainRampSeconds);
+    }
 }
 
+//==============================================================================
+void DrumEngine::setSample (Instrument instrument, std::shared_ptr<const SampleData> sample)
+{
+    jassert (sample != nullptr);
+
+    {
+        const juce::ScopedLock lock (ownerLock);
+        holders.push_back (std::make_unique<Holder> (std::move (sample)));
+
+        if (auto* old = channels[indexOf (instrument)].current.exchange (holders.back().get()))
+        {
+            // The audio thread may have read the old pointer just before the
+            // exchange: it is out of flight once the current block has finished.
+            old->isReplaced = true;
+            old->replacedAtBlock = finishedBlocks.load();
+        }
+    }
+
+    collectGarbage();
+}
+
+std::shared_ptr<const SampleData> DrumEngine::getSample (Instrument instrument) const
+{
+    const juce::ScopedLock lock (ownerLock);
+    return channels[indexOf (instrument)].current.load()->data;
+}
+
+void DrumEngine::collectGarbage()
+{
+    const juce::ScopedLock lock (ownerLock);
+    const auto finished = finishedBlocks.load();
+
+    std::erase_if (holders, [finished] (const auto& holder)
+    {
+        return holder->isReplaced && finished > holder->replacedAtBlock && holder->numVoices.load() == 0;
+    });
+}
+
+int DrumEngine::getNumSamplesInMemory() const
+{
+    const juce::ScopedLock lock (ownerLock);
+    return static_cast<int> (holders.size());
+}
+
+//==============================================================================
 void DrumEngine::reset() noexcept
 {
     for (auto& voice : voices)
-        voice = {};
+        if (voice.isActive())
+            release (voice);
+}
+
+void DrumEngine::release (Voice& voice) noexcept
+{
+    --channels[indexOf (voice.instrument)].numVoices;
+    voice.holder->numVoices.fetch_sub (1);
+    voice = {};
+}
+
+void DrumEngine::setChannel (Instrument instrument, float leftGain, float rightGain, float semitones) noexcept
+{
+    auto& channel = channels[indexOf (instrument)];
+    channel.semitones = semitones;
+
+    if (channel.numVoices > 0)
+    {
+        channel.left.setTargetValue (leftGain);
+        channel.right.setTargetValue (rightGain);
+    }
+    else
+    {
+        channel.left.setCurrentAndTargetValue (leftGain);
+        channel.right.setCurrentAndTargetValue (rightGain);
+    }
 }
 
 void DrumEngine::trigger (Instrument instrument, float velocity, float semitones) noexcept
 {
-    const auto& sample = (*kit)[instrument];
+    auto& channel = channels[indexOf (instrument)];
+    auto* const holder = channel.current.load();
+    const auto& sample = *holder->data;
 
     if (velocity <= 0.0f || sample.audio.getNumSamples() == 0)
         return;
@@ -65,12 +144,17 @@ void DrumEngine::trigger (Instrument instrument, float velocity, float semitones
                 startFade (voice);
 
     auto& voice = findFreeVoice();
-    voice = {};
-    voice.sample = &sample;
+
+    if (voice.isActive())
+        release (voice);
+
+    voice.holder = holder;
     voice.instrument = instrument;
-    voice.increment = sample.sampleRate / hostSampleRate * std::exp2 (static_cast<double> (semitones) / 12.0);
+    voice.increment = sample.sampleRate / hostSampleRate * std::exp2 (static_cast<double> (semitones + channel.semitones) / 12.0);
     voice.gain = gainForVelocity (velocity);
     voice.startOrder = ++nextStartOrder;
+    holder->numVoices.fetch_add (1);
+    ++channel.numVoices;
 }
 
 void DrumEngine::stopAll() noexcept
@@ -130,20 +214,49 @@ DrumEngine::Voice& DrumEngine::findFreeVoice() noexcept
 
 void DrumEngine::render (juce::AudioBuffer<float>& buffer, int startSample, int numSamples) noexcept
 {
-    if (numSamples <= 0 || buffer.getNumChannels() < 2)
+    if (buffer.getNumChannels() < 2)
         return;
 
-    auto* left = buffer.getWritePointer (0, startSample);
-    auto* right = buffer.getWritePointer (1, startSample);
-
-    for (auto& voice : voices)
-        if (voice.isActive())
-            renderVoice (voice, left, right, numSamples);
+    Outputs outputs;
+    outputs.fill ({ buffer.getWritePointer (0), buffer.getWritePointer (1) });
+    render (outputs, startSample, numSamples);
 }
 
-void DrumEngine::renderVoice (Voice& voice, float* left, float* right, int numSamples) noexcept
+void DrumEngine::render (const Outputs& outputs, int startSample, int numSamples) noexcept
 {
-    const auto& audio = voice.sample->audio;
+    ChunkGains leftGains, rightGains;
+
+    // Voices of one channel share the same gain ramp, computed chunk by chunk.
+    for (int done = 0; done < numSamples;)
+    {
+        const auto count = juce::jmin (chunkSize, numSamples - done);
+
+        for (std::size_t i = 0; i < numInstruments; ++i)
+        {
+            auto& channel = channels[i];
+
+            if (channel.numVoices == 0)
+                continue;
+
+            for (std::size_t n = 0; n < static_cast<std::size_t> (count); ++n)
+            {
+                leftGains[n] = channel.left.getNextValue();
+                rightGains[n] = channel.right.getNextValue();
+            }
+
+            for (auto& voice : voices)
+                if (voice.isActive() && indexOf (voice.instrument) == i)
+                    renderVoice (voice, outputs[i].left + startSample + done, outputs[i].right + startSample + done,
+                                 leftGains, rightGains, count);
+        }
+
+        done += count;
+    }
+}
+
+void DrumEngine::renderVoice (Voice& voice, float* left, float* right, const ChunkGains& leftGains, const ChunkGains& rightGains, int numSamples) noexcept
+{
+    const auto& audio = voice.holder->data->audio;
     const auto length = audio.getNumSamples();
     const auto* sourceLeft = audio.getReadPointer (0);
     const auto* sourceRight = audio.getNumChannels() > 1 ? audio.getReadPointer (1) : sourceLeft;
@@ -154,7 +267,7 @@ void DrumEngine::renderVoice (Voice& voice, float* left, float* right, int numSa
 
         if (index >= length || voice.fade <= 0.0f)
         {
-            voice.sample = nullptr;
+            release (voice);
             return;
         }
 
@@ -163,8 +276,8 @@ void DrumEngine::renderVoice (Voice& voice, float* left, float* right, int numSa
         const auto l = gain * readInterpolated (sourceLeft, length, index, t);
         const auto r = sourceRight == sourceLeft ? l : gain * readInterpolated (sourceRight, length, index, t);
 
-        left[i] += l;
-        right[i] += r;
+        left[i] += l * leftGains[static_cast<std::size_t> (i)];
+        right[i] += r * rightGains[static_cast<std::size_t> (i)];
 
         voice.position += voice.increment;
         voice.fade -= voice.fadeStep;

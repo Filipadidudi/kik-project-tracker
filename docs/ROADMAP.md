@@ -6,7 +6,7 @@ début de chacune.
 
 Légende : `[x]` vérifié, `[ ]` à faire ou à valider.
 
-## Phase 0 — Fondations (en cours)
+## Phase 0 — Fondations
 
 Automatique :
 - [x] Le projet compile en VST3 (Linux) depuis un dossier vide.
@@ -15,21 +15,30 @@ Automatique :
 - [x] pluginval niveau 10 sur la version Linux.
 - [x] Compilation Apple Silicon, pluginval niveau 10 et `auval` sur la version Mac (0.2.0).
 
-Dans Ableton, par l'utilisateur :
-- [ ] KIK SNARE apparaît dans les plug-ins VST3 et s'ouvre sans erreur.
+Dans Ableton, par l'utilisateur (« ça marche », 1er janvier 2027 ; les points restés
+ouverts n'ont pas été confirmés un par un) :
+- [x] KIK SNARE apparaît dans les plug-ins VST3 et s'ouvre sans erreur.
 - [ ] Un clip MIDI joue les 13 sons ; KIK frappe en rythme.
 - [ ] Le tempo affiché dans les réglages suit celui de Live.
 - [ ] Projet enregistré, fermé et rouvert : volume et taille de fenêtre conservés.
 
-## Phase 1 — Moteur audio
+## Phase 1 — Moteur audio (en cours, version 0.3.0)
 
-- [ ] Glisser un WAV ou AIFF sur un pad le charge sans coupure du son en cours.
-- [ ] Réglages par pad : volume, panoramique, pitch, mute, solo.
-- [ ] Séquenceur 16 pas, 1 à 4 mesures, calé au sample près sur le transport de Live,
-      boucle et changements de tempo compris.
-- [ ] Sorties séparées par instrument (disposition des bus figée à cette étape).
-- [ ] Projet rouvert à l'identique ; un sample manquant est signalé et relocalisable.
-- [ ] Ableton : 30 minutes de travail réel sans craquement ni plantage.
+Automatique :
+- [x] Déposer un WAV ou AIFF sur un instrument le charge sans couper le son en cours.
+- [x] Réglages par instrument : volume, panoramique, pitch, mute, solo.
+- [x] Séquenceur 16 pas, 1 à 4 mesures, calé au sample près sur une position de DAW
+      simulée, boucle et changements de tempo compris.
+- [x] 13 sorties séparées (disposition des bus figée à cette étape).
+- [x] Projet rouvert à l'identique ; un sample manquant est signalé et relocalisable.
+- [x] Export MIDI du groove (prévu en phase 3, avancé parce que le bouton existait).
+
+Dans Ableton, par l'utilisateur :
+- [ ] Play suit Live : départ, arrêt, boucle, changement de tempo.
+- [ ] Glisser un son depuis le Finder, puis depuis le navigateur de Live.
+- [ ] Glisser le bouton MIDI sur une piste crée le clip.
+- [ ] Sorties séparées visibles dans « Audio From » d'une autre piste.
+- [ ] 30 minutes de travail réel sans craquement ni plantage.
 
 ## Phase 2 — Bibliothèque et génération
 
@@ -49,7 +58,7 @@ Dans Ableton, par l'utilisateur :
       l'identité du groove ; comparaison A/B.
 - [ ] Canaux : filtre, EQ, compression, saturation, transitoires, reverb, layering,
       phase. Macros et presets. Aucune saturation numérique avec les presets d'usine.
-- [ ] Export MIDI par glisser-déposer, WAV stéréo et piste par piste.
+- [ ] Export WAV stéréo et piste par piste.
 - [ ] Ableton : une batterie utilisable en moins de 30 secondes, chronomètre en main.
 
 ## Phase 4 — Reference Mode
@@ -72,10 +81,10 @@ scène animée remplace l'interface de test. Elle ne touche pas au moteur audio.
 
 - [x] Interface « pixel game » : accueil en une scène, fiche d'instrument, réglages.
 - [x] Une pose par type de frappe (extension de poses V2).
-- [ ] Boutons encore éteints, à brancher avec leur fonction : Play, volume, pitch, More
-      (phase 1) ; New Kit, Swap, Similar, Lock, précédent/suivant (phase 2) ; Groove, Mix,
-      MIDI, Tone, Room (phase 3) ; Match (phase 4).
-- [ ] « Remplacer un son en deux gestes » : cliquer l'instrument, puis Swap (phase 2).
+- [ ] Boutons encore éteints, à brancher avec leur fonction : New Kit, Similar, Lock
+      (phase 2) ; Tone, Room (phase 3) ; Match (phase 4).
+- [x] « Remplacer un son en deux gestes » : cliquer l'instrument, puis Swap. Swap puise
+      dans le dossier du son actuel ; il puisera dans la bibliothèque en phase 2.
 - [ ] Batteur animé par les vraies frappes et leur vélocité ; instruments cliquables.
 - [ ] Studios interchangeables sans interrompre le son ; pixels nets à toute taille.
 - [ ] Charge audio inchangée, interface ouverte ou fermée.

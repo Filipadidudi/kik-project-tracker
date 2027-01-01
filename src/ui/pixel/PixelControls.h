@@ -2,12 +2,14 @@
 
 #include "ui/pixel/PixelArt.h"
 
+#include <functional>
 #include <optional>
 
 namespace ks
 {
 
-/** Chunky game button. Pressing it moves the face down onto its shadow. */
+/** Chunky game button. Pressing it moves the face down onto its shadow. While its
+    toggle state is on, it stays down and orange. */
 class PixelButton final : public juce::Button
 {
 public:
@@ -23,20 +25,28 @@ public:
     /** Set when the button sits on a cream card rather than on the green frame. */
     void setOnCard (bool shouldBeOnCard) { onCard = shouldBeOnCard; }
 
+    void setIcon (pixel::Icon newIcon) { icon = newIcon; repaint(); }
+
+    /** Called when the button is dragged instead of clicked. */
+    std::function<void()> onDrag;
+
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
     void paintButton (juce::Graphics&, bool isHighlighted, bool isDown) override;
 
 private:
     std::optional<pixel::Icon> icon;
     Style style;
     int textSize;
-    bool switchedOff = false, onCard = false;
+    bool switchedOff = false, onCard = false, isDragged = false;
 };
 
-/** Horizontal slider with a square handle. */
-class PixelSlider final : public juce::Slider
+/** Slider with a square handle. */
+class PixelSlider : public juce::Slider
 {
 public:
-    PixelSlider();
+    /** onCard: for cream cards rather than the green frame. */
+    explicit PixelSlider (bool isVertical = false, bool onCard = false);
     ~PixelSlider() override { setLookAndFeel (nullptr); }
     void paint (juce::Graphics&) override;
 
@@ -50,6 +60,7 @@ private:
     };
 
     Metrics metrics;
+    const bool onCard;
 };
 
 } // namespace ks

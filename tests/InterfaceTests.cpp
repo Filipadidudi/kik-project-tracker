@@ -1,4 +1,3 @@
-#include "engine/PlaceholderKit.h"
 #include "ui/PluginEditor.h"
 
 namespace ks
@@ -26,13 +25,13 @@ struct InterfaceTests final : juce::UnitTest
     }
 
     /** Presses the left button on whatever is at this point of the editor. */
-    static void press (PluginEditor& editor, juce::Point<int> position)
+    static void press (PluginEditor& editor, juce::Point<int> position, juce::ModifierKeys keys = juce::ModifierKeys::leftButtonModifier)
     {
         if (auto* target = editor.getComponentAt (position))
         {
             const auto local = target->getLocalPoint (&editor, position.toFloat());
             const auto now = juce::Time::getCurrentTime();
-            target->mouseDown ({ juce::Desktop::getInstance().getMainMouseSource(), local, juce::ModifierKeys::leftButtonModifier,
+            target->mouseDown ({ juce::Desktop::getInstance().getMainMouseSource(), local, keys,
                                  1.0f, 0.0f, 0.0f, 0.0f, 0.0f, target, target, now, local, now, 1, false });
         }
     }
@@ -107,6 +106,78 @@ struct InterfaceTests final : juce::UnitTest
             expect (! editor.getCard().isVisible());
         }
 
+        beginTest ("Groove page: click adds or removes a hit, right click changes its strength, Cancel restores");
+        {
+            PluginProcessor processor;
+            PluginEditor editor (processor);
+            editor.setVisible (true);
+            processor.setPattern (Pattern());
+            editor.showGroove (true);
+            editor.updateFrame (1.0);
+            auto& page = editor.getGroove();
+            const auto cell = editor.getLocalPoint (&page, GroovePanel::getCell (Instrument::shaker, 6).getCentre());
+            const auto value = [&] { return static_cast<int> (processor.getPattern().at (Instrument::shaker, 6)); };
+            press (editor, cell);
+            expectEquals (value(), static_cast<int> (Pattern::normal));
+            press (editor, cell, juce::ModifierKeys::rightButtonModifier);
+            expectEquals (value(), static_cast<int> (Pattern::accent));
+            press (editor, cell, juce::ModifierKeys::rightButtonModifier);
+            expectEquals (value(), static_cast<int> (Pattern::ghost));
+            press (editor, cell);
+            expectEquals (value(), 0);
+
+            for (std::size_t i = 0; i < numInstruments; ++i)
+            {
+                expect (page.getLocalBounds().contains (GroovePanel::getCell (instrumentAt (i), 15)));
+                expect (page.getInstrumentAt (GroovePanel::getCell (instrumentAt (i), 0).getCentre()) == instrumentAt (i));
+            }
+        }
+
+        beginTest ("Every lit button of the bottom bar does its job");
+        {
+            PluginProcessor processor;
+            processor.prepareToPlay (48000.0, 512);
+            PluginEditor editor (processor);
+            editor.setVisible (true);
+            editor.updateFrame (1.0);
+            const auto click = [&] (juce::Point<int> logical)
+            {
+                const auto scale = static_cast<float> (editor.getWidth()) / 640.0f;
+                // JUCE buttons ignore simulated clicks: find what is under the mouse instead.
+                auto* button = dynamic_cast<PixelButton*> (editor.getComponentAt ((logical.toFloat() * scale).roundToInt()));
+                expect (button != nullptr && button->isEnabled());
+                if (button != nullptr) button->onClick();
+                editor.updateFrame (2.0);
+            };
+            const juce::Point<int> playButton { 35, 388 }, grooveButton { 265, 388 }, mixButton { 485, 388 };
+
+            click (playButton);
+            expect (processor.isSequencerRunning());
+            click (playButton);
+            expect (! processor.isSequencerRunning());
+            click (grooveButton);
+            expect (editor.getGroove().isVisible());
+            click (mixButton);
+            expect (editor.getMix().isVisible() && ! editor.getGroove().isVisible());
+            click (mixButton);
+            expect (! editor.getMix().isVisible());
+        }
+
+        beginTest ("Pages replace each other and fit the smallest window");
+        {
+            PluginProcessor processor;
+            PluginEditor editor (processor);
+            editor.setSize (640, 418);
+            editor.showGroove (true);
+            editor.showMix (true);
+            expect (editor.getMix().isVisible() && ! editor.getGroove().isVisible());
+            editor.showCard (36);
+            expect (! editor.getMix().isVisible() && editor.getCard().isVisible());
+            const auto studio = editor.getStudio().getBounds();
+            for (const juce::Component* page : std::initializer_list<const juce::Component*> { &editor.getMix(), &editor.getGroove(), &editor.getCard(), &editor.getSettings() })
+                expect (studio.contains (page->getBounds()), page->getTitle());
+        }
+
         beginTest ("Rooms go round in both directions and are saved");
         {
             PluginProcessor processor;
@@ -121,14 +192,14 @@ struct InterfaceTests final : juce::UnitTest
 
         beginTest ("Every instrument has a card, a sound name and a row in the settings");
         {
-            const auto kit = createPlaceholderKit();
-            InstrumentCard card (*kit);
+            PluginProcessor processor;
+            InstrumentCard card (processor);
             card.setSize (InstrumentCard::width, InstrumentCard::height);
 
             for (std::size_t i = 0; i < numInstruments; ++i)
             {
                 const auto instrument = instrumentAt (i);
-                expect ((*kit)[instrument].name.isNotEmpty());
+                expect (processor.getSamples().get (instrument)->name.isNotEmpty());
                 card.showNote (getInfo (instrument).mainNote);
                 expectEquals (card.getNote(), getInfo (instrument).mainNote);
                 expect (juce::Rectangle<int> (SettingsPanel::width, SettingsPanel::height).contains (SettingsPanel::getRow (i)));

@@ -9,5 +9,11 @@
 **Pourquoi.** Live retrouve le plugin et ses automations grâce à eux. Les changer
 rendrait muets les projets existants.
 
-**Exception.** Les sorties séparées arrivent en phase 1. Leur nombre sera figé à ce
-moment-là ; d'ici là, ne pas utiliser KIK SNARE dans un projet important.
+**Ajoutés en 0.3.0, figés eux aussi.**
+
+- Six paramètres par instrument : `<instrument>_volume`, `_pan`, `_pitch`, `_mute`,
+  `_solo`, `_direct`. Changer leurs bornes déplacerait les automations existantes.
+- Les sorties : Main, puis une sortie stéréo par instrument, dans l'ordre des
+  instruments. Un nouvel instrument aura la sienne à la fin.
+- Le schéma 2 de l'état (`KIT`, `SEQUENCER`). Le schéma 1 reste lisible : un paramètre
+  absent du fichier prend sa valeur par défaut.

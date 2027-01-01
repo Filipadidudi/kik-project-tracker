@@ -210,17 +210,21 @@ void StudioView::mouseMove (const juce::MouseEvent& e)
 {
     const auto note = getNoteAt (e.getPosition());
 
-    if (note == hoveredNote)
-        return;
-
-    hoveredNote = note;
+    setHoveredNote (note);
     setMouseCursor (note >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
-    repaint();
 }
 
 void StudioView::mouseExit (const juce::MouseEvent&)
 {
-    hoveredNote = -1;
+    setHoveredNote (-1);
+}
+
+void StudioView::setHoveredNote (int note)
+{
+    if (note == hoveredNote)
+        return;
+
+    hoveredNote = note;
     repaint();
 }
 
