@@ -19,6 +19,7 @@
 - Les projets enregistrés avec la version 0.2.0 s'ouvrent toujours.
 - L'installateur prend la version la plus récente des Téléchargements et l'affiche ; il
   réinstallait l'ancienne si son dossier y était resté.
+- Nouveau script `ranger-sons.pl` : copie les téléchargements récents, triés par instrument.
 
 ## 0.2.0 — Direction pixel game
 

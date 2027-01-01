@@ -15,6 +15,11 @@ Projet personnel en développement : version 0.3.0, phase 1 sur 6.
    ```
 4. Dans Live : Réglages > Plug-Ins, activer les VST3, puis « Rescanner ».
 
+## Ranger ses téléchargements
+
+`scripts/ranger-sons.pl` retrouve les sons récents (Splice, Téléchargements) et en range
+une copie par instrument dans `Musique/KIK SNARE/Sons`. Les originaux ne bougent pas.
+
 ## Documentation
 
 - [Roadmap et critères de validation](docs/ROADMAP.md)
