@@ -15,8 +15,8 @@ var NOMS = { voix: "Voix", choeur: "Choeurs", kick: "Kick", batterie: "Batterie"
 
 var sr = 44100, myId = Math.floor(Math.random() * 1e6) + 1e6, trackName = "", ready = false;
 var listening = false, frames = [];
-var bypass = 0, matchdB = 0;
-var P = { role: 0, on: 1, gain: 0, pan: 0, hp: 20, f1: 300, g1: 0, f2: 1000, g2: 0, f3: 3000, g3: 0, duck: 0, ref: 0 };
+var bypass = 0, matchdB = 0, origOffset = 0;
+var P = { role: 0, on: 1, gain: 0, pan: 0, hp: 20, f1: 300, g1: 0, f2: 1000, g2: 0, f3: 3000, g3: 0, duck: 0, ref: 0, orig: 0 }; // orig : fader d'origine (dB), 0 = pas modifié
 
 function db(x) { return 10 * Math.log(Math.max(x, 1e-12)) / Math.LN10; }
 function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
@@ -70,7 +70,7 @@ function updateDsp() {
         R = Math.sin(th) * Math.SQRT2;
     } else {
         for (var i = 0; i < 5; i++) sendEq(i, UNITY);
-        if (bypass && roleName() !== "ignorer") g = Math.pow(10, matchdB / 20);
+        if (bypass && roleName() !== "ignorer") g = Math.pow(10, clamp(matchdB + origOffset, -90, 24) / 20);
     }
     outlet(3, g * L, 30);
     outlet(4, g * R, 30);
@@ -125,11 +125,17 @@ function faderDb() {
         return isNaN(s) ? -99 : s;
     } catch (e) { return 0; }
 }
+function originalOffset() { // ce qu'il faut ajouter pour retrouver le volume d'origine de la piste
+    return P.orig === 0 ? 0 : P.orig - faderDb();
+}
 function zerofader() {
     if (roleName() === "ignorer") return;
     try {
         var v = new LiveAPI(trackApi().unquotedpath + " mixer_device volume");
-        if (Number(v.get("automation_state")) === 0) v.set("value", 0.85); // 0.85 = 0 dB dans Live
+        if (Number(v.get("automation_state")) !== 0) return;
+        var d = faderDb();
+        if (P.orig === 0 && Math.abs(d) > 0.04) { P.orig = clamp(d, -70, 6); outlet(0, "orig", P.orig); }
+        v.set("value", 0.85); // 0.85 = 0 dB dans Live
     } catch (e) { post("KIK Mix: fader inaccessible", String(e), "\n"); }
 }
 
@@ -163,7 +169,7 @@ function listen(v) {
     if (listening) { frames = []; readTrack(); updateStatus(); }
     outlet(0, "metro", listening ? 1 : 0);
 }
-function bypassall(v, m) { bypass = v ? 1 : 0; matchdB = m; updateDsp(); }
+function bypassall(v, m) { bypass = v ? 1 : 0; matchdB = m; origOffset = bypass ? originalOffset() : 0; updateDsp(); }
 
 var KW = (function () { // pondération K (norme LUFS) par bande, adoucie dans le sous-grave
     var out = [];
@@ -215,7 +221,7 @@ function report() {
     if (n && (role === "kick" || role === "batterie")) {
         outlet(0, "ref", clamp(2 * db(percentile(low, 0.9) * 0.8), -60, -0.1));
     }
-    messnamed("kikmix_up", "trk", myId, role, known, n ? loud.length : 0, thr, faderDb(), trackName || "Piste");
+    messnamed("kikmix_up", "trk", myId, role, known, n ? loud.length : 0, thr, faderDb(), originalOffset(), trackName || "Piste");
     if (!n) return;
     messnamed.apply(this, ["kikmix_up", "bnd", myId].concat(avg));
     sendChunks("lou", loud);

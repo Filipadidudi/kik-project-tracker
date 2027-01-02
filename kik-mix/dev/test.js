@@ -33,7 +33,7 @@ function run(T, rename = {}) {
   const settle = () => { for (let i = 0; i < 200; i++) { sim.advance(); dev.forEach(d => d.process(new Float64Array(BS), new Float64Array(BS))); } };
   settle();
   const report = brain.texts(), wet = pass(true);
-  brain.set("Avant Apres", 1); settle(); const before = pass(true); brain.set("Avant Apres", 0);
+  brain.set("Meme volume", 1); brain.set("Avant Apres", 1); settle(); const before = pass(true); brain.set("Avant Apres", 0);
   return { sim, dev, brain, names, dry, wet, before, report };
 }
 const db = x => 20 * Math.log10(Math.max(x, 1e-9)), rms = ([a, b]) => { let s = 0; for (let n = 0; n < a.length; n++) s += a[n] ** 2 + b[n] ** 2; return Math.sqrt(s / 2 / a.length); }, pk = ([a, b]) => { let p = 0; for (let n = 0; n < a.length; n++) p = Math.max(p, Math.abs(a[n]), Math.abs(b[n])); return p; };

@@ -15,7 +15,10 @@ UTILISER
 4. Clique "Faders à 0 dB" : c'est KIK Mix qui règle les volumes. Les faders te servent ensuite à retoucher.
    (Un fader automatisé n'est pas modifié.)
 5. Clique "1. Écouter", lance le passage le plus chargé pendant 15 à 30 s, puis clique "2. Mixer".
-6. Compare avec le bouton Après / Avant : les deux sont au même volume, donc la comparaison est honnête.
+6. Compare avec le bouton "Son" :
+   "Son : MIX KIK" = le mix automatique. "Son : ORIGINAL" (allumé) = ton son de départ, tel quel,
+   avec tes faders d'origine même si tu as cliqué "Faders à 0 dB".
+   "Même volume : oui" ramène l'original au volume du mix, pour juger l'équilibre et pas la puissance.
 
 RETOUCHER
 - Intensité : force des coupes entre les sons. 0 = volumes seulement.

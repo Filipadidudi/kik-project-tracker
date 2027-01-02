@@ -6,7 +6,7 @@ outlets = 2; // 0 commandes d'interface, 1 lignes du compte rendu
 
 var NB = 16, F0 = 40, FSTEP = Math.pow(300, 1 / 15), LINES = 9;
 var S = { intensite: 60, rythme: 0, synthes: 0, voix: 0 };
-var tracks = {}, order = [], listening = false, t0 = 0, matchdB = 0, mixed = false;
+var tracks = {}, order = [], listening = false, t0 = 0, matchdB = 0, mixed = false, memeVolume = 0;
 
 // Niveau visé de chaque famille (dB, pondération K, par rapport à la voix).
 // Le niveau est un budget : les pistes d'une famille qui jouent ensemble se le partagent.
@@ -96,19 +96,25 @@ function mixer() {
     later.schedule(600);
 }
 var isAvant = 0;
-function setBypass(v) { isAvant = v; outlet(0, "btn_avant", v); messnamed("kikmix_cmd", "bypassall", v, matchdB); }
+function sendBypass() { messnamed("kikmix_cmd", "bypassall", isAvant, memeVolume ? matchdB : 0); }
+function setBypass(v) { isAvant = v; outlet(0, "btn_avant", v); sendBypass(); }
+function original(v) { avant(v ? 1 : 0); }
+function memevolume(v) { memeVolume = v ? 1 : 0; sendBypass(); if (isAvant) showListen(); }
+function showListen() {
+    status(!isAvant ? "Tu entends : le MIX KIK" : "Tu entends : ton ORIGINAL, " + (memeVolume ? "ramené au volume du mix" : "tel quel"));
+}
 function avant(v) {
     if (v === isAvant) return;
     isAvant = v;
-    messnamed("kikmix_cmd", "bypassall", v ? 1 : 0, matchdB);
-    if (mixed) status(v ? "AVANT : ton mix de départ, au même volume" : "APRÈS : mix KIK");
+    sendBypass();
+    showListen();
 }
 function faders() { messnamed("kikmix_cmd", "zerofader"); status("Faders des pistes remis à 0 dB (Cmd/Ctrl+Z pour annuler)"); }
 
 // ---------- réception des mesures
-function trk(id, role, known, n, thr, fader) {
-    var name = arrayfromargs(arguments).slice(6).join(" ");
-    tracks[id] = { id: id, role: role, known: known, n: n, thr: thr, fader: fader, name: name.length > 18 ? name.substr(0, 17) + "." : name,
+function trk(id, role, known, n, thr, fader, orig) {
+    var name = arrayfromargs(arguments).slice(7).join(" ");
+    tracks[id] = { id: id, role: role, known: known, n: n, thr: thr, fader: fader, orig: orig, name: name.length > 18 ? name.substr(0, 17) + "." : name,
                    band: [], loud: [], peak: [], bells: [], hp: 20, gain: 0, pan: 0, duck: 0 };
     order.push(id);
 }
@@ -266,7 +272,7 @@ function compute() {
     for (j = 0; j < len; j++) {
         var x = 0, y = 0, p = 0, p1 = 0;
         for (i = 0; i < L.length; i++) if (j < L[i].loud.length) {
-            x += pw(L[i].loud[j]);
+            x += pw(L[i].loud[j] + L[i].orig);
             y += pw(L[i].loud[j] + L[i].delta);
             var a = (L[i].peak[j] || 0) * Math.pow(10, L[i].gain / 20);
             p += a * a; p1 += a;
@@ -301,7 +307,7 @@ function compute() {
     notes.sort(function (x, y) { return y.w - x.w; });
     for (i = 0; i < notes.length; i++) if (!notes[i].key || !seen[notes[i].key]) { seen[notes[i].key] = 1; out.push(notes[i].s); }
     showLines(out);
-    status("Mixé : " + L.length + " pistes. Compare avec Avant / Après");
+    status("Mixé : " + L.length + " pistes. Compare avec le bouton Son");
 }
 function spread(L, role, keepFirst, pos) {
     var G = L.filter(function (t) { return t.role === role; });
