@@ -1,0 +1,34 @@
+KIK MIX - pré-mix automatique pour Ableton Live 12 (Max for Live)
+
+INSTALLER
+1. Dézippe le dossier KIK-Mix et range-le à un endroit fixe (par ex. ta User Library).
+   Ne sépare jamais les fichiers : les .amxd ont besoin des deux .js à côté d'eux.
+2. Il faut Max for Live (inclus dans Live 12 Suite, en option sur Standard).
+
+UTILISER
+1. Glisse "KIK Mix Piste" en DERNIER sur chaque piste d'instrument (après tes effets).
+   Pas sur les groupes, ni sur les retours.
+2. Glisse "KIK Mix Cerveau" sur le Master, avant ton mastering.
+3. Regarde le rôle affiché sur chaque piste. Il vient du nom de la piste ("Kick", "808", "Lead",
+   "Pad"...). S'il est faux ou inconnu, choisis-le dans le menu.
+   Synthé lead = LA mélodie qui doit ressortir (une seule si possible). Synthé = accompagnement. Nappe = fond.
+4. Clique "Faders à 0 dB" : c'est KIK Mix qui règle les volumes. Les faders te servent ensuite à retoucher.
+   (Un fader automatisé n'est pas modifié.)
+5. Clique "1. Écouter", lance le passage le plus chargé pendant 15 à 30 s, puis clique "2. Mixer".
+6. Compare avec le bouton Après / Avant : les deux sont au même volume, donc la comparaison est honnête.
+
+RETOUCHER
+- Intensité : force des coupes entre les sons. 0 = volumes seulement.
+- Kick+basse, Synthés, Voix : plus ou moins de chaque famille. Reclique "2. Mixer" pour appliquer,
+  sans réécouter (tant que tu n'as pas fermé le projet).
+- Tous les réglages de chaque piste restent modifiables à la main. Re-mixer les remplace.
+- Ajoute ou change un son : refais Écouter puis Mixer.
+
+CE QUE ÇA FAIT : volumes, coupe-bas, 3 zones d'EQ par piste, panoramique des accompagnements,
+basse qui baisse sur le kick, crêtes visées vers -6 dB pour le mastering.
+CE QUE ÇA NE FAIT PAS : compression, reverb, automations, mastering.
+
+SI UN DEVICE NE S'OUVRE PAS
+Dossier "secours" : dans Live, crée un "Max Audio Effect" vide, ouvre-le dans l'éditeur Max, ouvre le
+.maxpat, copie tout, colle-le à la place du contenu du device, puis enregistre le device dans le
+dossier KIK-Mix, à côté des .js.
