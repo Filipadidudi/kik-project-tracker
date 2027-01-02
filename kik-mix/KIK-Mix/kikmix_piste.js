@@ -15,7 +15,7 @@ var NOMS = { voix: "Voix", choeur: "Choeurs", kick: "Kick", batterie: "Batterie"
 
 var sr = 44100, myId = Math.floor(Math.random() * 1e6) + 1e6, trackName = "", ready = false;
 var listening = false, frames = [];
-var bypass = 0, matchdB = 0, origOffset = 0;
+var bypass = 0, origOffset = 0;
 var P = { role: 0, on: 1, gain: 0, pan: 0, hp: 20, f1: 300, g1: 0, f2: 1000, g2: 0, f3: 3000, g3: 0, duck: 0, ref: 0, orig: 0 }; // orig : fader d'origine (dB), 0 = pas modifié
 
 function db(x) { return 10 * Math.log(Math.max(x, 1e-12)) / Math.LN10; }
@@ -70,12 +70,12 @@ function updateDsp() {
         R = Math.sin(th) * Math.SQRT2;
     } else {
         for (var i = 0; i < 5; i++) sendEq(i, UNITY);
-        if (bypass && roleName() !== "ignorer") g = Math.pow(10, clamp(matchdB + origOffset, -90, 24) / 20);
+        if (bypass && roleName() !== "ignorer") g = Math.pow(10, clamp(origOffset, -90, 24) / 20);
     }
     outlet(3, g * L, 30);
     outlet(4, g * R, 30);
     var role = roleName();
-    outlet(0, "depth", on && role === "basse" ? P.duck : 0);
+    outlet(0, "depth", on && role !== "kick" && role !== "batterie" ? P.duck : 0);
     outlet(0, "scale", P.ref < 0 ? Math.pow(10, -P.ref / 20) : 0);
     outlet(0, "gate", on && (role === "kick" || role === "batterie") ? 1 : 0);
 }
@@ -128,14 +128,20 @@ function faderDb() {
 function originalOffset() { // ce qu'il faut ajouter pour retrouver le volume d'origine de la piste
     return P.orig === 0 ? 0 : P.orig - faderDb();
 }
-function zerofader() {
-    if (roleName() === "ignorer") return;
+function restorefader() { // remet le fader d'origine (remis à 0 dB par une ancienne version) sans changer le mix
+    if (P.orig === 0) return;
     try {
-        var v = new LiveAPI(trackApi().unquotedpath + " mixer_device volume");
+        var v = new LiveAPI(trackApi().unquotedpath + " mixer_device volume"), lo = 0, hi = 1, shift = originalOffset();
         if (Number(v.get("automation_state")) !== 0) return;
-        var d = faderDb();
-        if (P.orig === 0 && Math.abs(d) > 0.04) { P.orig = clamp(d, -70, 6); outlet(0, "orig", P.orig); }
-        v.set("value", 0.85); // 0.85 = 0 dB dans Live
+        for (var i = 0; i < 24; i++) { // Live ne convertit que position -> dB : on cherche la position
+            var mid = (lo + hi) / 2, d = parseFloat(String(v.call("str_for_value", mid)));
+            if (isNaN(d) || d < P.orig) lo = mid; else hi = mid;
+        }
+        v.set("value", P.orig <= -69.9 ? 0 : hi);
+        if (P.gain !== 0) { P.gain = clamp(P.gain - shift, -30, 24); outlet(0, "gain", P.gain); }
+        P.orig = 0;
+        outlet(0, "orig", 0);
+        updateDsp();
     } catch (e) { post("KIK Mix: fader inaccessible", String(e), "\n"); }
 }
 
@@ -169,7 +175,7 @@ function listen(v) {
     if (listening) { frames = []; readTrack(); updateStatus(); }
     outlet(0, "metro", listening ? 1 : 0);
 }
-function bypassall(v, m) { bypass = v ? 1 : 0; matchdB = m; origOffset = bypass ? originalOffset() : 0; updateDsp(); }
+function bypassall(v) { bypass = v ? 1 : 0; origOffset = bypass ? originalOffset() : 0; updateDsp(); }
 
 var KW = (function () { // pondération K (norme LUFS) par bande, adoucie dans le sous-grave
     var out = [];
@@ -198,7 +204,7 @@ function report() {
     readTrack();
     var role = roleName();
     if (role === "ignorer") return;
-    var known = P.role > 0 || guessRole(trackName) !== "" ? 1 : 0;
+    var known = P.role > 0 ? 2 : guessRole(trackName) !== "" ? 1 : 0; // 2 choisi, 1 deviné, 0 inconnu
     var loud = [], peak = [], low = [], pows = [], i, b;
     for (i = 0; i < frames.length; i++) {
         var fr = frames[i], sum = 0, k = 0, bp = [];

@@ -21,18 +21,26 @@ w = setup(44100, all); w.b.set("Mixer", 1); play(w, 1); assert(w.b.texts().some(
 w = setup(44100, []); w.b.set("Mixer", 1); play(w, 1); assert(w.b.texts().some(t => /Aucune piste/.test(t))); ok("aucune piste : message clair");
 w = setup(44100, all); w.d[3].set("Role", 13); mix(w); assert.equal(w.d[3].val("Gain"), 0); play(w, .2, (x, i, o) => x === w.d[3] && o[0].forEach((v, k) => assert(Math.abs(v - i[k]) < 1e-9))); ok("rôle Ignorer : le son n'est pas touché");
 w.d[2].set("Actif", 0); play(w, .2); play(w, .2, (x, i, o) => x === w.d[2] && o[0].forEach((v, k) => assert(Math.abs(v - i[k]) < 1e-9))); ok("Éteint : le son n'est pas touché");
-w = setup(44100, all); w.d[1].track.fader = .6; mix(w); assert(w.b.texts().some(t => /Faders pas à 0 dB : Basse/.test(t))); w.b.set("Faders a zero", 1); w.sim.advance(); assert.equal(w.d[1].track.fader, .85); ok("faders : avertissement puis remise à 0 dB");
+w = setup(44100, all); w.d[1].track.fader = .6; const m1 = mix(w); assert.equal(w.d[1].track.fader, .6); ok("les faders ne bougent pas");
+src["Basse -10"] = t => src.Basse(t) * 10 ** -.5; near(m1, mix(setup(44100, ["Kick", "Basse -10", "Synth A", "Synth B"])), .3, "fader"); ok("le mix tient compte des faders");
+// projet préparé avec la V1.1 (faders remis à 0, origine mémorisée) puis faders restaurés
+w = setup(44100, all); w.d[1].ui["Fader origine"].st.v = -10; w.d.forEach(d => d.start()); const m2 = mix(w); w.b.set("Remettre faders", 1); w.sim.advance();
+assert(Math.abs(w.d[1].track.fader - .6) < .002); assert(Math.abs(w.d[1].val("Gain") - 10 - m2[1][0]) < .1); assert.equal(w.d[1].val("Fader origine"), 0);
+near([m2[0], m1[1]], [m1[0], w.d[1] && P.map(p => w.d[1].val(p))], .3, "restaurés"); const m3 = mix(w); near(m1, m3, .3, "remix"); ok("Remettre mes faders : faders revenus, mix inchangé");
 // "Son : ORIGINAL" doit redonner exactement le son de départ, faders d'origine compris
 const ratio = (x, d) => { let a = 0, b = 0; play(w, .2); play(w, .5, (q, i, o) => { if (q === d) for (let k = 0; k < BS; k++) { a += i[k] ** 2; b += o[0][k] ** 2; } }); return 10 * Math.log10(b / a); };
 w = setup(44100, all); mix(w); w.b.set("Avant Apres", 1); play(w, .3);
 play(w, .3, (x, i, o) => o.forEach(c => c.forEach((v, k) => assert(Math.abs(v - i[k]) < 1e-9)))); ok("ORIGINAL : son de départ à l'identique");
 assert(w.b.texts().includes("Tu entends : ton ORIGINAL, tel quel")); w.b.set("Avant Apres", 0); assert(w.b.texts().includes("Tu entends : le MIX KIK")); ok("le texte dit ce qu'on entend");
-w = setup(44100, all); w.d[1].track.fader = .6; w.d[3].track.fader = .9; w.b.set("Faders a zero", 1); w.b.set("Faders a zero", 1); mix(w); w.b.set("Avant Apres", 1);
-assert(Math.abs(ratio(0, w.d[1]) + 10) < .05); assert(Math.abs(ratio(0, w.d[3]) - 2) < .05); assert(Math.abs(ratio(0, w.d[2])) < .05); ok("ORIGINAL retrouve les faders d'origine après Faders à 0 dB");
+w = setup(44100, all); w.d[1].ui["Fader origine"].st.v = -10; w.d[3].ui["Fader origine"].st.v = 2; w.d.forEach(d => d.start()); mix(w); w.b.set("Avant Apres", 1);
+assert(Math.abs(ratio(0, w.d[1]) + 10) < .05); assert(Math.abs(ratio(0, w.d[3]) - 2) < .05); assert(Math.abs(ratio(0, w.d[2])) < .05); ok("ORIGINAL retrouve les faders d'origine d'un projet V1.1");
 w.b.set("Avant Apres", 0); w.d[1].track.fader = .75; w.b.set("Avant Apres", 1); assert(Math.abs(ratio(0, w.d[1]) + 6) < .05); ok("... même si le fader a été retouché depuis");
-w.b.set("Meme volume", 1); assert(Math.abs(ratio(0, w.d[2])) > .5); w.b.set("Meme volume", 0); assert(Math.abs(ratio(0, w.d[2])) < .05); ok("Même volume : s'active et se désactive pendant l'écoute");
-{ const q = new Sim(44100), c = q.device("KIK Mix Cerveau.amxd", "Master"); c.ui["Meme volume"].st.v = 1; c.start(); c.set("Avant Apres", 1); assert(c.texts().includes("Tu entends : ton ORIGINAL, ramené au volume du mix")); ok("Même volume relu à la réouverture"); }
-w = setup(44100, all); w.b.set("Intensite", 0); const z = mix(w); z.forEach(r => [6, 8, 10, 3].forEach(j => assert(Math.abs(r[j]) < .01))); ok("intensité 0 : volumes seulement, pas d'EQ de conflit");
+w = setup(44100, all); w.b.set("Intensite", 0); mix(w).forEach(r => assert(r[0] === 0 && r[2] === 20 && r[6] === 0)); assert(w.b.texts().some(t => /Intensité à 0/.test(t))); ok("intensité 0 : rien n'est touché");
+// protection de la basse, à toutes les intensités et quel que soit son niveau de départ
+for (const lvl of [-12, 0, 8]) for (const inten of [30, 60, 100]) { const b0 = src.Basse; src.Serum = t => b0(t) * 10 ** (lvl / 20); w = setup(44100, ["Kick", "Serum", "Synth A", "Synth B"]); w.b.set("Intensite", inten);
+  mix(w); const e = [0, 0, 0, 0].map(() => [0, 0]); play(w, 2, (x, i, o) => { const q = e[w.d.indexOf(x)]; for (let k = 0; k < BS; k++) { q[0] += i[k] ** 2; q[1] += (o[0][k] ** 2 + o[1][k] ** 2) / 2; } });
+  const rel = j => 10 * Math.log10(e[1][j] / (e[0][j] + e[2][j] + e[3][j])), d = rel(1) - rel(0); assert(d > -2.5, `basse ${d} dB (niveau ${lvl}, intensité ${inten})`); assert.equal(w.d[1].val("Pan"), 0); assert(w.d[1].val("Coupe-bas") < 30); }
+ok("la basse ne disparaît jamais (9 combinaisons, piste nommée Serum)");
 const guess = { "1-Kick 808": "Kick", "808 Sub": "Basse / 808", "Hi Hats": "Hi-hats", "Clap": "Caisse claire", "Voix Kik refrain": "Voix", "Backs voix": "Choeurs", "Mélodie 2": "Synthé lead", "Accords Serum": "Synthé", "Nappe": "Nappe", "808 Kit": "Batterie", "Bass drum": "Kick", "Wrap": null, "4-MIDI": null };
 for (const [n, r] of Object.entries(guess)) { const q = setup(44100, [n]).d[0].texts()[1]; assert(r ? q === "Auto : " + r : /inconnu/.test(q), n + " -> " + q); } ok("rôles devinés d'après le nom");
 assert.equal(w.sim.errors.length, 0);

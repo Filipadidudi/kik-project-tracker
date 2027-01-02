@@ -12,23 +12,22 @@ UTILISER
 3. Regarde le rôle affiché sur chaque piste. Il vient du nom de la piste ("Kick", "808", "Lead",
    "Pad"...). S'il est faux ou inconnu, choisis-le dans le menu.
    Synthé lead = LA mélodie qui doit ressortir (une seule si possible). Synthé = accompagnement. Nappe = fond.
-4. Clique "Faders à 0 dB" : c'est KIK Mix qui règle les volumes. Les faders te servent ensuite à retoucher.
-   (Un fader automatisé n'est pas modifié.)
+4. Garde tes faders comme ils sont : le mix part de TON équilibre et le corrige.
 5. Clique "1. Écouter", lance le passage le plus chargé pendant 15 à 30 s, puis clique "2. Mixer".
 6. Compare avec le bouton "Son" :
-   "Son : MIX KIK" = le mix automatique. "Son : ORIGINAL" (allumé) = ton son de départ, tel quel,
-   avec tes faders d'origine même si tu as cliqué "Faders à 0 dB".
-   "Même volume : oui" ramène l'original au volume du mix, pour juger l'équilibre et pas la puissance.
+   "Son : MIX KIK" = le mix automatique. "Son : ORIGINAL" (allumé) = ton son de départ, tel quel.
+   Les deux ont à peu près le même volume général.
+"Remettre mes faders" ne sert que si tu avais cliqué "Faders à 0 dB" dans la version 1.1.
 
 RETOUCHER
-- Intensité : force des coupes entre les sons. 0 = volumes seulement.
+- Intensité : force des corrections (volumes et coupes). 30 = léger, 60 = normal, 100 = fort.
 - Kick+basse, Synthés, Voix : plus ou moins de chaque famille. Reclique "2. Mixer" pour appliquer,
   sans réécouter (tant que tu n'as pas fermé le projet).
 - Tous les réglages de chaque piste restent modifiables à la main. Re-mixer les remplace.
 - Ajoute ou change un son : refais Écouter puis Mixer.
 
 CE QUE ÇA FAIT : volumes, coupe-bas, 3 zones d'EQ par piste, panoramique des accompagnements,
-basse qui baisse sur le kick, crêtes visées vers -6 dB pour le mastering.
+basse qui baisse légèrement sur le kick, même volume général qu'au départ.
 CE QUE ÇA NE FAIT PAS : compression, reverb, automations, mastering.
 
 SI UN DEVICE NE S'OUVRE PAS

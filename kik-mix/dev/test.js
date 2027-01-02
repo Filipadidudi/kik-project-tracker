@@ -33,7 +33,7 @@ function run(T, rename = {}) {
   const settle = () => { for (let i = 0; i < 200; i++) { sim.advance(); dev.forEach(d => d.process(new Float64Array(BS), new Float64Array(BS))); } };
   settle();
   const report = brain.texts(), wet = pass(true);
-  brain.set("Meme volume", 1); brain.set("Avant Apres", 1); settle(); const before = pass(true); brain.set("Avant Apres", 0);
+  brain.set("Avant Apres", 1); settle(); const before = pass(true); brain.set("Avant Apres", 0);
   return { sim, dev, brain, names, dry, wet, before, report };
 }
 const db = x => 20 * Math.log10(Math.max(x, 1e-9)), rms = ([a, b]) => { let s = 0; for (let n = 0; n < a.length; n++) s += a[n] ** 2 + b[n] ** 2; return Math.sqrt(s / 2 / a.length); }, pk = ([a, b]) => { let p = 0; for (let n = 0; n < a.length; n++) p = Math.max(p, Math.abs(a[n]), Math.abs(b[n])); return p; };
@@ -46,6 +46,11 @@ const SCEN = {
   // batterie sur une seule piste, piste muette, nom inconnu
   drumrack: T => { const d = mk(); for (const k of ["Kick", "Snare", "Hi-Hat"]) for (let c = 0; c < 2; c++) for (let n = 0; n < N; n++) d[c][n] += T[k][c][n]; return [{ "Drum Rack": d, "808": T["808"], "Lead synth": T["Lead synth"], "3-Audio": T["Synth keys"], "Synth chords": T["Synth chords"], Pad: mk() }, {}]; },
 };
+const gainT = (tr, d) => tr.map(c => c.map(v => v * 10 ** (d / 20)));
+// départ plausible : la basse et la batterie portent le morceau, les synthés sont un peu empilés
+const REAL = { Kick: 6, "808": -1, Snare: 8, "Hi-Hat": -6, "Lead synth": 2, "Pluck synth": -4, "Synth chords": -5, "Synth keys": -7, Pad: -6 };
+SCEN.realiste = T => [Object.fromEntries(Object.entries(T).map(([k, v]) => [k, gainT(v, REAL[k] - 6)])), {}];
+SCEN.serum = T => [SCEN.realiste(T)[0], { "808": "3-Serum" }]; // basse non reconnue par son nom
 if (require.main === module) {
   const name = process.argv[3] || "base", [T, ren] = SCEN[name](song()), t0 = Date.now(), r = run(T, ren);
   console.log("=== " + name, (Date.now() - t0) / 1000, "s | erreurs js:", r.sim.errors);
@@ -56,6 +61,8 @@ if (require.main === module) {
   const mel = r.names.map((n, i) => i).filter(i => /synth|pad|audio/i.test(r.names[i])), front = r.names.includes("Voix lead") ? r.names.indexOf("Voix lead") : r.names.indexOf("Lead synth");
   const emerge = P => db(rms(P.each[front])) - 10 * Math.log10(mel.filter(i => i !== front).reduce((q, i) => q + rms(P.each[i]) ** 2, 0));
   console.log("émergence de", r.names[front], "face aux synthés: avant", emerge(r.dry).toFixed(1), "dB, après", emerge(r.wet).toFixed(1), "dB");
+  const bi = r.names.indexOf("808"), low = P => db(rms(P.each[bi])) - 10 * Math.log10(r.names.reduce((q, n, i) => q + (i === bi ? 0 : rms(P.each[i]) ** 2), 0));
+  const dBasse = low(r.wet) - low(r.dry); console.log("basse face au reste: avant", low(r.dry).toFixed(1), "dB, après", low(r.wet).toFixed(1), "dB", dBasse < -2.5 ? "<<< ÉCHEC : LA BASSE DISPARAÎT" : "(ok)");
   // la basse baisse-t-elle pendant le kick ?
   const b = r.names.indexOf("808"), g = t => { let p = 0, q = 0; for (let n = Math.floor(t * SR); n < (t + .03) * SR; n++) { p += r.wet.each[b][0][n] ** 2; q += T["808"][0][n] ** 2; } return 10 * Math.log10(p / q); };
   if (b >= 0) console.log("gain 808 pendant le kick", g(.03).toFixed(1), "dB, loin du kick", g(.8).toFixed(1), "dB");
