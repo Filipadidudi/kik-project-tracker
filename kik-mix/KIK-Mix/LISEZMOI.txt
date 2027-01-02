@@ -5,6 +5,10 @@ INSTALLER
    Ne sépare jamais les fichiers : les .amxd ont besoin des deux .js à côté d'eux.
 2. Il faut Max for Live (inclus dans Live 12 Suite, en option sur Standard).
 
+METTRE À JOUR
+Ferme Live, remplace TOUT le contenu du dossier KIK-Mix, rouvre ton projet. Les devices doivent afficher
+"KIK MIX 1.3". Un mix fait avec une version plus ancienne est effacé : refais Écouter puis Mixer.
+
 UTILISER
 1. Glisse "KIK Mix Piste" en DERNIER sur chaque piste d'instrument (après tes effets).
    Pas sur les groupes, ni sur les retours.
@@ -18,6 +22,8 @@ UTILISER
    "Son : MIX KIK" = le mix automatique. "Son : ORIGINAL" (allumé) = ton son de départ, tel quel.
    Les deux ont à peu près le même volume général.
 "Remettre mes faders" ne sert que si tu avais cliqué "Faders à 0 dB" dans la version 1.1.
+
+Bon à savoir : une piste mutée, ou qui ne joue pas pendant l'écoute, n'est pas touchée.
 
 RETOUCHER
 - Intensité : force des corrections (volumes et coupes). 30 = léger, 60 = normal, 100 = fort.

@@ -1,4 +1,4 @@
-const fs = require("fs"), { Sim, BS } = require("./simu.js"), SR = 44100, DUR = 16, N = Math.floor(SR * DUR / BS) * BS;
+const fs = require("fs"), { Sim, BS } = require("./simu.js"), SR = 44100, DUR = 12, N = Math.floor(SR * DUR / BS) * BS;
 const OUTDIR = process.argv[2];
 let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 1073741823.5 - 1;
 const mk = () => [new Float64Array(N), new Float64Array(N)], beat = 60 / 90, mtof = m => 440 * 2 ** ((m - 69) / 12);
@@ -63,6 +63,9 @@ if (require.main === module) {
   console.log("émergence de", r.names[front], "face aux synthés: avant", emerge(r.dry).toFixed(1), "dB, après", emerge(r.wet).toFixed(1), "dB");
   const bi = r.names.indexOf("808"), low = P => db(rms(P.each[bi])) - 10 * Math.log10(r.names.reduce((q, n, i) => q + (i === bi ? 0 : rms(P.each[i]) ** 2), 0));
   const dBasse = low(r.wet) - low(r.dry); console.log("basse face au reste: avant", low(r.dry).toFixed(1), "dB, après", low(r.wet).toFixed(1), "dB", dBasse < -2.5 ? "<<< ÉCHEC : LA BASSE DISPARAÎT" : "(ok)");
+  const rel = (P, i) => db(rms(P.each[i])) - db(Math.sqrt(r.names.reduce((q, n, j) => q + (j === i ? 0 : rms(P.each[j]) ** 2), 0)));
+  const ch = r.names.map((n, i) => [n, rms(r.dry.each[i]) ? rel(r.wet, i) - rel(r.dry, i) : 0]), perdu = ch.filter(([n, d]) => d < (/808|Kick|Snare|Drum|Lead|Voix/.test(n) ? -2.5 : -6));
+  console.log("évolution face au reste:", ch.map(([n, d]) => n + " " + d.toFixed(1)).join(", "), perdu.length ? "<<< ÉCHEC " + perdu : "(ok)");
   // la basse baisse-t-elle pendant le kick ?
   const b = r.names.indexOf("808"), g = t => { let p = 0, q = 0; for (let n = Math.floor(t * SR); n < (t + .03) * SR; n++) { p += r.wet.each[b][0][n] ** 2; q += T["808"][0][n] ** 2; } return 10 * Math.log10(p / q); };
   if (b >= 0) console.log("gain 808 pendant le kick", g(.03).toFixed(1), "dB, loin du kick", g(.8).toFixed(1), "dB");

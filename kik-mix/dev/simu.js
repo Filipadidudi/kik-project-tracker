@@ -53,9 +53,9 @@ class Device {
   script(o) {
     const sim = this.sim, dev = this, file = path.join(DIR, o.args[0]);
     class LiveAPI {
-      constructor(p) { this.unquotedpath = p; this.vol = /volume$/.test(p); this.type = "Track"; this.id = dev.lid; }
-      get(k) { return k === "name" ? [dev.track.name] : k === "value" ? [dev.track.fader] : [0]; }
-      set(k, v) { dev.track.fader = v; }
+      constructor(p) { this.unquotedpath = p; this.vol = /volume$/.test(p); this.type = "Track"; this.tr = /group_track/.test(p) ? dev.track.group : dev.track; this.id = dev.lid; }
+      get(k) { return k === "name" ? [dev.track.name] : k === "value" ? [this.tr.fader] : k === "mute" ? [this.tr.mute ? 1 : 0] : k === "is_grouped" ? [this.tr.group ? 1 : 0] : [0]; }
+      set(k, v) { this.tr.fader = v; }
       call(f, v) { return ((v - 0.85) * 40).toFixed(1) + " dB"; }
     }
     class Task { constructor(f) { this.f = f; } schedule(ms) { this.h = sim.at(ms, () => this.f()); } cancel() { if (this.h) this.h.dead = 1; }

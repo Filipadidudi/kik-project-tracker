@@ -16,6 +16,7 @@ var FAMILLE = { voix: "voix", choeur: "choeur", kick: "kick", batterie: "batteri
 var BUDGET = { voix: 0, choeur: -8, kick: -2, batterie: 0, snare: -3, hats: -14, perc: -12, basse: -1, melo: -5, fx: -12 };
 var POIDS = { lead: 0, synth: -4, nappe: -8 };                       // partage à l'intérieur des synthés
 var PRIO = { voix: 6, lead: 3, choeur: 1, synth: 0, basse: 0, fx: -4, nappe: -4 }; // qui garde une zone disputée
+var PILIER = { basse: 1, kick: 1, batterie: 1, snare: 1, voix: 1, lead: 1 };
 var COUPEBAS = { voix: 90, choeur: 140, kick: 28, batterie: 28, snare: 110, hats: 300, perc: 150, basse: 28,
                  lead: 150, synth: 200, nappe: 250, fx: 120 };
 
@@ -86,7 +87,11 @@ function stopListening() {
     tick.cancel();
     messnamed("kikmix_cmd", "listen", 0);
 }
-var later = new Task(function () { compute(); }, this);
+var received = 0, seenRx = 0;
+var later = new Task(function () { // on attend que toutes les pistes aient fini d'envoyer leurs mesures
+    if (received !== seenRx) { seenRx = received; later.schedule(300); return; }
+    compute();
+}, this);
 function mixer() {
     if (listening) { stopListening(); outlet(0, "btn_ecoute", 0); }
     setBypass(0);
@@ -94,7 +99,8 @@ function mixer() {
     status("Je calcule...");
     messnamed("kikmix_cmd", "report");
     later.cancel();
-    later.schedule(600);
+    received = 0; seenRx = -1;
+    later.schedule(400);
 }
 var isAvant = 0;
 function sendBypass() { messnamed("kikmix_cmd", "bypassall", isAvant); }
@@ -117,14 +123,21 @@ function trk(id, role, known, n, thr, fader, orig) {
     tracks[id] = { id: id, role: role, known: known, n: n, thr: thr, fader: fader, orig: orig, name: name.length > 18 ? name.substr(0, 17) + "." : name,
                    band: [], loud: [], peak: [], bells: [], hp: 20, gain: 0, pan: 0, duck: 0 };
     order.push(id);
+    received++;
 }
 function bnd(id) { if (tracks[id]) tracks[id].band = arrayfromargs(arguments).slice(1); }
-function fill(a, args) { for (var i = 2; i < args.length; i++) a[args[1] + i - 2] = args[i]; }
+function fill(a, args) { received++; for (var i = 2; i < args.length; i++) a[args[1] + i - 2] = args[i]; }
 function lou(id) { if (tracks[id]) fill(tracks[id].loud, arrayfromargs(arguments)); }
 function pkk(id) { if (tracks[id]) fill(tracks[id].peak, arrayfromargs(arguments)); }
 
 // ---------- calcul
+var memo = {};
 function overlap(a, b) { // part du temps de jeu de a pendant laquelle b joue aussi
+    var key = a.id + ":" + b.id;
+    if (memo[key] === undefined) memo[key] = computeOverlap(a, b);
+    return memo[key];
+}
+function computeOverlap(a, b) {
     var n = 0, both = 0, len = Math.min(a.loud.length, b.loud.length);
     for (var i = 0; i < len; i++) if (a.loud[i] > a.thr) { n++; if (b.loud[i] > b.thr) both++; }
     return n ? both / n : 0;
@@ -143,25 +156,32 @@ function originalLevel(t) { return rawLoudness(t) + t.fader + t.orig; } // nivea
 function bandLevel(t, b) { return db(t.band[b] * KW[b]) + t.gain; }
 // t.gain = gain total voulu (fader compris). On corrige l'équilibre de départ, on ne le remplace pas.
 function setGains(L, hasVoice) {
-    var corr = [], i, j, t, fam, s = S.intensite / 100, maxi = 10 * s;
+    var corr = [], i, j, t, fam, s = S.intensite / 100, maxi = 7 * s;
     for (i = 0; i < L.length; i++) {
         t = L[i]; fam = FAMILLE[t.role];
+        if (!fam) { corr.push(null); continue; } // rôle inconnu : on ne touche pas
         var w = POIDS[t.role] || 0, sum = 0;
         for (j = 0; j < L.length; j++) if (FAMILLE[L[j].role] === fam) {
             sum += pw(POIDS[L[j].role] || 0) * (i === j ? 1 : overlap(t, L[j]));
         }
         corr.push(BUDGET[fam] + w - db(sum) + (fam === "melo" && !hasVoice ? 2 : 0) - originalLevel(t));
     }
-    var mid = percentile(corr, 0.5), before = 0, after = 0;
+    var mid = percentile(corr.filter(function (c) { return c !== null; }), 0.5), before = 0, after = 0;
     for (i = 0; i < L.length; i++) {
         t = L[i];
-        t.corr = clamp(s * (corr[i] - mid), -maxi, maxi);
-        if (t.role !== "basse") { before += pw(originalLevel(t)); after += pw(originalLevel(t) + t.corr); }
+        t.corr = corr[i] === null ? 0 : clamp(s * (corr[i] - mid), -maxi, maxi);
+        if (!PILIER[t.role]) { before += pw(originalLevel(t)); after += pw(originalLevel(t) + t.corr); }
     }
+    // les piliers ne reculent jamais de plus de 1 dB face au reste du morceau...
+    for (i = 0; i < L.length; i++) if (PILIER[L[i].role]) {
+        L[i].corr = Math.max(L[i].corr, (before > 0 ? db(after) - db(before) : 0) - 1);
+    }
+    // ... et la basse non plus face au kick et aux autres piliers
+    before = 0; after = 0;
+    for (i = 0; i < L.length; i++) if (L[i].role !== "basse") { before += pw(originalLevel(L[i])); after += pw(originalLevel(L[i]) + L[i].corr); }
+    for (i = 0; i < L.length; i++) if (L[i].role === "basse" && before > 0) L[i].corr = Math.max(L[i].corr, db(after) - db(before) - 0.5);
     for (i = 0; i < L.length; i++) {
         t = L[i]; fam = FAMILLE[t.role];
-        // la basse ne recule jamais de plus de 1 dB face au reste du morceau
-        if (t.role === "basse" && before > 0) t.corr = Math.max(t.corr, db(after) - db(before) - 1);
         var user = fam === "melo" ? S.synthes : fam === "voix" || fam === "choeur" ? S.voix
                  : fam === "kick" || fam === "batterie" || fam === "basse" || fam === "snare" ? S.rythme : 0;
         t.gain = originalLevel(t) + t.corr + user - loudness(t);
@@ -184,7 +204,18 @@ function fitBells(t, cut) { // approche la courbe de coupe voulue avec les cloch
     }
 }
 
+// Sans nom parlant, un son tenu est traité en synthé ; un son percussif ou trop bref n'est pas touché.
+function sortUnknown(t) {
+    var n = 0, heard = 0, crest = [];
+    for (var i = 0; i < t.loud.length; i++) {
+        if (t.loud[i] > -65) heard++;
+        if (t.loud[i] > t.thr) { n++; crest.push(2 * db(t.peak[i]) - t.loud[i]); }
+    }
+    if (n < 5 || (t.known === 0 && (n < 0.5 * heard || percentile(crest, 0.5) > 15))) t.role = "neutre";
+}
+
 function compute() {
+    memo = {};
     var L = [], silent = [], unknown = [], i, j, b, t;
     for (i = 0; i < order.length; i++) {
         t = tracks[order[i]];
@@ -197,8 +228,9 @@ function compute() {
     var k = S.intensite / 60, hasVoice = false, kick = null, hasBass = false, notes = [], lowName = [];
     for (i = 0; i < L.length; i++) {
         t = L[i];
+        sortUnknown(t);
         // une basse nommée "Serum" ou "Operator" se reconnaît au son : l'essentiel sous 180 Hz
-        if (t.known < 2 && (FAMILLE[t.role] === "melo" || t.role === "fx")) {
+        if (t.role !== "neutre" && t.known < 2 && (FAMILLE[t.role] === "melo" || t.role === "fx")) {
             var lo = 0, all = 0;
             for (b = 0; b < NB; b++) { all += t.band[b]; if (freq(b) < 180) lo += t.band[b]; }
             if (lo > 0.6 * all) { t.role = "basse"; lowName.push(t.name); }
@@ -211,7 +243,7 @@ function compute() {
     // 1. coupe-bas : aussi haut que le rôle le permet, sans abîmer le son
     for (i = 0; i < L.length; i++) {
         t = L[i];
-        var hp = k > 0 ? COUPEBAS[t.role] * (0.5 + 0.5 * Math.min(k, 1)) : 20;
+        var hp = COUPEBAS[t.role] ? COUPEBAS[t.role] * (0.5 + 0.5 * Math.min(k, 1)) : 20;
         if (!hasBass && FAMILLE[t.role] === "melo") hp = Math.min(hp, 30); // le grave du morceau est peut-être là
         t.hp = 20;
         var ref = loudness(t);
@@ -224,7 +256,7 @@ function compute() {
         t = L[i];
         if (t.role !== "basse" || !kick || overlap(kick, t) < 0.05) continue;
         var kb = peakBand(kick, 160), bb = peakBand(t, 250), same = Math.abs(kb - bb) < 2;
-        t.duck = r1(clamp((same ? 3 : 2) * k, 0, 6));
+        t.duck = r1((same ? 3 : 2) * Math.min(k, 1.2));
         if (!same) {
             if (k > 0 && kick.role === "kick" && !kick.bells.length) kick.bells.push({ f: freq(bb), g: -r1(Math.min(2 * k, 4)) });
         }
@@ -318,9 +350,13 @@ function compute() {
 
     // 7. compte rendu
     var out = [], seen = {};
-    for (i = 0; i < L.length; i++) if (!L[i].known && L[i].role !== "basse") unknown.push(L[i].name);
-    if (unknown.length) out.push("! Rôle à choisir : " + unknown.join(", "));
-    if (silent.length) out.push("! Pas entendu : " + silent.join(", "));
+    for (i = 0; i < L.length; i++) if (L[i].role === "neutre" || (!L[i].known && L[i].role !== "basse")) unknown.push(L[i].name);
+    if (unknown.length) out.push("! Choisis le rôle de : " + unknown.join(", "));
+    if (silent.length) out.push("Muet ou silencieux, pas touché : " + silent.join(", "));
+    if (len < 80) out.push("! Écoute très courte : laisse jouer 15 s pour un mix fiable");
+    var flat = 0;
+    for (i = 0; i < L.length; i++) if (Math.abs(L[i].fader) < 0.05 && Math.abs(L[i].orig) < 0.05) flat++;
+    if (flat === L.length && flat > 3) out.push("! Tous tes faders sont à 0 dB. Si ce n'est pas ton réglage, reprends ta copie du projet");
     if (limited.length) out.push("! Trop faible à la source : " + limited.join(", "));
     if (lowName.length) out.push("Traité comme une basse (d'après le son) : " + lowName.join(", "));
     if (hot > 3) out.push("! Tes pistes dépassent sûrement 0 dB avant le Master : baisse l'entrée de ton mastering");

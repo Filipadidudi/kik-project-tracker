@@ -56,7 +56,7 @@ def piste():
     inp = p.obj("plugin~", 2, 2, 20, 20, True); out = p.obj("plugout~", 2, 2, 20, 700, True)
     js = p.add("newobj", 1, 5, [500, 400, 180, 22], text="js kikmix_piste.js")
     # commandes du js vers l'interface et le DSP
-    dials = ["gain", "pan", "hp", "f1", "g1", "f2", "g2", "f3", "g3", "duck", "ref", "orig"]
+    dials = ["gain", "pan", "hp", "f1", "g1", "f2", "g2", "f3", "g3", "duck", "ref", "orig", "ver"]
     keys = dials + ["status", "metro", "gate", "scale", "depth", "askparams"]
     rt = p.obj("route " + " ".join(keys), 1, len(keys) + 1, 500, 440); p.wire(js, 0, rt)
     K = {k: i for i, k in enumerate(keys)}
@@ -114,7 +114,7 @@ def piste():
     ps = p.obj("prepend samplerate", 1, 1, 680, 360)
     p.wire(td, 0, ti); p.wire(ti, 1, ds); p.wire(ds, 1, ps); p.wire(ps, 0, js); p.wire(ti, 0, di); p.wire(di, 0, mi); p.wire(mi, 0, js)
     # interface
-    p.label("KIK MIX", [8, 6, 70, 18], 12.0, True)
+    p.label("KIK MIX 1.3", [8, 6, 104, 18], 12.0, True)
     role = p.param("live.menu", "Role", "Rôle", [8, 32, 104, 16], 20, 760, parameter_type=2, parameter_mmax=13, parameter_initial_enable=1, parameter_initial=[0],
         parameter_enum=["Auto (nom)", "Voix", "Choeurs", "Kick", "Batterie", "Caisse claire", "Hi-hats", "Percus", "Basse / 808", "Synthé lead", "Synthé", "Nappe", "Effets", "Ignorer"])
     st = p.label("...", [6, 52, 112, 30]); ps2 = p.obj("prepend set", 1, 1, 500, 500); p.wire(rt, K["status"], ps2); p.wire(ps2, 0, st)
@@ -129,6 +129,7 @@ def piste():
     for n, (k, (ln, sh_, lo, hi, ini, u, px, py, e)) in enumerate(spec.items()):
         d = p.dial(ln, sh_, lo, hi, ini, u, [px, py, 54, 48], 200 + 60 * n, 760, e); allp.append((k, d)); p.wire(rt, K[k], d)
     d = p.dial("Fader origine", "Fader orig", -70, 6, 0, 4, None, 980, 760); allp.append(("orig", d)); p.wire(rt, K["orig"], d)
+    d = p.dial("Version reglages", "Version", 0, 100, 0, 1, None, 1040, 760); allp.append(("ver", d)); p.wire(rt, K["ver"], d)
     p.label("Volume", [120, 8, 110, 18]); p.label("Zones laissées aux autres", [250, 8, 180, 18])
     back = p.obj("deferlow", 1, 1, 20, 880); p.wire(back, 0, js)
     for n, (k, i) in enumerate(allp):
@@ -144,7 +145,7 @@ def cerveau():
     r = p.obj("r kikmix_up", 0, 1, 300, 200); d = p.obj("deferlow", 1, 1, 300, 230); p.wire(r, 0, d); p.wire(d, 0, js)
     td = p.obj("live.thisdevice", 1, 3, 420, 200, types=["bang", "int", "int"]); di = p.obj("deferlow", 1, 1, 420, 230); mi = p.msg("init", 420, 260)
     p.wire(td, 0, di); p.wire(di, 0, mi); p.wire(mi, 0, js)
-    p.label("KIK MIX   Cerveau", [8, 6, 160, 18], 12.0, True)
+    p.label("KIK MIX 1.3   Cerveau", [8, 6, 180, 18], 12.0, True)
     b = [("ecouter", p.toggle("Ecouter", "1. Écouter", "J'écoute...", [8, 32, 112, 24], 20, 400)),
          ("mixer", p.toggle("Mixer", "2. Mixer", "2. Mixer", [8, 62, 112, 24], 80, 400, mode=0)),
          ("original", p.toggle("Avant Apres", "Son : MIX KIK", "Son : ORIGINAL", [8, 92, 112, 24], 140, 400)),

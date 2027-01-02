@@ -213,14 +213,14 @@
       150.0,
       20.0
      ],
-     "text": "KIK MIX   Cerveau",
+     "text": "KIK MIX 1.3   Cerveau",
      "fontsize": 12.0,
      "fontname": "Ableton Sans Bold",
      "presentation": 1,
      "presentation_rect": [
       8.0,
       6.0,
-      160.0,
+      180.0,
       18.0
      ]
     }

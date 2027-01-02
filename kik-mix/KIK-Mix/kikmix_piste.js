@@ -16,7 +16,7 @@ var NOMS = { voix: "Voix", choeur: "Choeurs", kick: "Kick", batterie: "Batterie"
 var sr = 44100, myId = Math.floor(Math.random() * 1e6) + 1e6, trackName = "", ready = false;
 var listening = false, frames = [];
 var bypass = 0, origOffset = 0;
-var P = { role: 0, on: 1, gain: 0, pan: 0, hp: 20, f1: 300, g1: 0, f2: 1000, g2: 0, f3: 3000, g3: 0, duck: 0, ref: 0, orig: 0 }; // orig : fader d'origine (dB), 0 = pas modifié
+var P = { role: 0, on: 1, gain: 0, pan: 0, hp: 20, f1: 300, g1: 0, f2: 1000, g2: 0, f3: 3000, g3: 0, duck: 0, ref: 0, orig: 0, ver: 0 }; // orig : fader d'origine (dB), 0 = pas modifié
 
 function db(x) { return 10 * Math.log(Math.max(x, 1e-12)) / Math.LN10; }
 function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
@@ -86,20 +86,21 @@ function updateStatus() {
 
 // ---------- rôle d'après le nom de la piste
 function guessRole(name) {
-    var n = String(name).toLowerCase().replace(/[éèêë]/g, "e").replace(/œ/g, "oe").replace(/[àâ]/g, "a");
+    var n = String(name).toLowerCase().replace(/[éèêë]/g, "e").replace(/œ/g, "oe").replace(/[àâ]/g, "a").replace(/[ùûü]/g, "u")
+        .replace(/[ôö]/g, "o").replace(/[îï]/g, "i").replace(/[\u0300-\u036f]/g, ""); // accents composés ou décomposés (Mac)
     var T = [
         ["kick", /kick|grosse caisse|bass ?drum|\bbd\b/],
         ["hats", /hat|\bhh\b|charley|cymbal|ride\b|crash|shaker/],
         ["snare", /snare|clap|caisse|\brim|\bsd\b/],
-        ["choeur", /choeur|choir|ad.?lib|backing|\bback|harmo|doublage/],
+        ["choeur", /choeur|choir|chorale|ad.?lib|backing|\bback|harmo|doublage/],
         ["voix", /voix|vox|vocal|\bvoc|chant|\brap\b|couplet|refrain/],
         ["batterie", /drum|batterie|\bbeat|\bkit\b|break/],
-        ["perc", /perc|conga|bongo|\btoms?\b|tamb/],
+        ["perc", /perc|cowbell|triangle|conga|bongo|\btoms?\b|tamb/],
         ["basse", /bass|808|\bsub|reese/],
         ["nappe", /\bpad|nappe|string|violon|ambi|atmo|drone|texture/],
-        ["lead", /lead|melo|\barp|solo|theme|hook/],
+        ["lead", /lead|melo|flute|sax|cloche|\bbell|whistle|\barp|solo|theme|hook/],
         ["fx", /\bfx\b|riser|impact|sweep|noise|effet/],
-        ["synth", /synth|\bkey|piano|rhodes|chord|accord|pluck|organ|orgue|guitar|brass|cuivre|serum|wavetable|operator|analog|drift|meld|vital/]
+        ["synth", /synth|\bkey|piano|rhodes|chord|accord|pluck|organ|orgue|guitar|brass|cuivre|serum|wavetable|operator|analog|drift|meld|vital|clav|marimba|harpe|\bepiano|\bnexus|omnisphere|kontakt|analog lab|sylenth/]
     ];
     for (var i = 0; i < T.length; i++) if (T[i][1].test(n)) return T[i][0];
     return "";
@@ -125,6 +126,22 @@ function faderDb() {
         return isNaN(s) ? -99 : s;
     } catch (e) { return 0; }
 }
+function groupInfo() { // faders et mute des groupes qui contiennent la piste
+    var r = { db: 0, muted: false };
+    try {
+        var a = trackApi();
+        r.muted = Number(a.get("mute")) === 1 || Number(a.get("muted_via_solo")) === 1;
+        for (var i = 0; i < 6 && Number(a.get("is_grouped")) === 1; i++) {
+            a = new LiveAPI(a.unquotedpath + " group_track");
+            if (!Number(a.id)) break;
+            if (Number(a.get("mute")) === 1) r.muted = true;
+            var v = new LiveAPI(a.unquotedpath + " mixer_device volume");
+            var d = parseFloat(String(v.call("str_for_value", Number(v.get("value")))));
+            r.db += isNaN(d) ? -99 : d;
+        }
+    } catch (e) { post("KIK Mix: groupe illisible", String(e), "\n"); }
+    return r;
+}
 function originalOffset() { // ce qu'il faut ajouter pour retrouver le volume d'origine de la piste
     return P.orig === 0 ? 0 : P.orig - faderDb();
 }
@@ -145,6 +162,22 @@ function restorefader() { // remet le fader d'origine (remis à 0 dB par une anc
     } catch (e) { post("KIK Mix: fader inaccessible", String(e), "\n"); }
 }
 
+// ---------- mise à jour : un mix calculé par une ancienne version est remis à plat
+var VERSION = 13;
+var migration = new Task(function () {
+    if (P.ver >= VERSION) return;
+    var old = P.gain || P.pan || P.duck || P.g1 || P.g2 || P.g3 || P.hp > 21;
+    if (old) {
+        sendSettings({ gain: P.orig === 0 ? 0 : clamp(originalOffset(), -30, 24), pan: 0, hp: 20, g1: 0, g2: 0, g3: 0, duck: 0 });
+        outlet(0, "status", "Ancien mix effacé : refais Écouter + Mixer");
+    }
+    sendSettings({ ver: VERSION });
+}, this);
+function sendSettings(v) {
+    for (var k in v) { P[k] = v[k]; outlet(0, k, v[k]); }
+    updateDsp();
+}
+
 // ---------- messages venant du patch
 function init() {
     readTrack();
@@ -153,6 +186,7 @@ function init() {
     updateAnalysis();
     updateDsp();
     updateStatus();
+    migration.schedule(700); // après le retour des réglages enregistrés
 }
 function samplerate(f) {
     if (f > 1000 && f !== sr) { sr = f; updateAnalysis(); updateDsp(); }
@@ -227,7 +261,8 @@ function report() {
     if (n && (role === "kick" || role === "batterie")) {
         outlet(0, "ref", clamp(2 * db(percentile(low, 0.9) * 0.8), -60, -0.1));
     }
-    messnamed("kikmix_up", "trk", myId, role, known, n ? loud.length : 0, thr, faderDb(), originalOffset(), trackName || "Piste");
+    var grp = groupInfo();
+    messnamed("kikmix_up", "trk", myId, role, known, n ? loud.length : 0, thr, grp.muted ? -99 : faderDb() + grp.db, originalOffset(), trackName || "Piste");
     if (!n) return;
     messnamed.apply(this, ["kikmix_up", "bnd", myId].concat(avg));
     sendChunks("lou", loud);
@@ -235,7 +270,5 @@ function report() {
 }
 function setmix(id, gain, pan, hp, f1, g1, f2, g2, f3, g3, duck) {
     if (Number(id) !== myId) return;
-    var v = { gain: gain, pan: pan, hp: hp, f1: f1, g1: g1, f2: f2, g2: g2, f3: f3, g3: g3, duck: duck };
-    for (var k in v) { P[k] = v[k]; outlet(0, k, v[k]); }
-    updateDsp();
+    sendSettings({ gain: gain, pan: pan, hp: hp, f1: f1, g1: g1, f2: f2, g2: g2, f3: f3, g3: g3, duck: duck, ver: VERSION });
 }
